@@ -14,7 +14,7 @@ interface Props {
   daily: { date: string; sessions: number; previous: number; weeksAgo?: number | null }[]
   totals: { sessions: number; totalUsers: number; newUsers: number }
   /** The same dates 4 weeks earlier (same weekdays), shown when the comparison button is on */
-  weeksEarlier?: { start: string; end: string; sessions: number; totalUsers: number; newUsers: number } | null
+  weeksEarlier?: { start: string; end: string; sessions: number; totalUsers: number | null; newUsers: number | null; partial?: boolean } | null
   previous?: { sessions: number; totalUsers: number; newUsers: number }
   /** e.g. "the previous 30 days" */
   compareName: string
@@ -35,15 +35,25 @@ const span = (a: string, b: string) => {
 export default function VisitsByDayChart({ daily, totals, previous, weeksEarlier, className, trackingFrom }: Props) {
   const [comparing, setComparing] = useState(false)
   const data = daily.map((d) => ({ ...d, label: dayLabel(d.date) }))
-  const canCompare = !!weeksEarlier
+  // Days that have a figure from 4 weeks earlier (none before tracking began)
+  const matched = daily.filter((d) => d.weeksAgo != null)
+  const canCompare = !!weeksEarlier && matched.length > 0
   const on = comparing && canCompare
-  const base = on ? weeksEarlier : previous
-  const stats = [
-    { label: 'Visits', value: totals.sessions, prev: base?.sessions },
-    { label: 'People', value: totals.totalUsers, prev: base?.totalUsers },
-    { label: 'First-time visitors', value: totals.newUsers, prev: base?.newUsers },
+  const partial = on && matched.length < daily.length
+  // When only some days can be compared, compare visits on just those days
+  const visitsNow = partial ? matched.reduce((t, d) => t + d.sessions, 0) : totals.sessions
+  const visitsBefore = partial ? matched.reduce((t, d) => t + (d.weeksAgo ?? 0), 0) : weeksEarlier?.sessions
+  const stats = on ? [
+    { label: 'Visits', value: totals.sessions, prev: visitsBefore, compareValue: visitsNow },
+    { label: 'People', value: totals.totalUsers, prev: partial ? null : weeksEarlier?.totalUsers },
+    { label: 'First-time visitors', value: totals.newUsers, prev: partial ? null : weeksEarlier?.newUsers },
+  ] : [
+    { label: 'Visits', value: totals.sessions, prev: previous?.sessions },
+    { label: 'People', value: totals.totalUsers, prev: previous?.totalUsers },
+    { label: 'First-time visitors', value: totals.newUsers, prev: previous?.newUsers },
   ]
   const weeksText = weeksEarlier ? `${span(weeksEarlier.start, weeksEarlier.end)} (same weekdays)` : ''
+  const firstMatched = matched[0]?.date
 
   return (
     <WidgetCard className={className} title="Website visits by day"
@@ -55,7 +65,12 @@ export default function VisitsByDayChart({ daily, totals, previous, weeksEarlier
               ? 'bg-pgm-green text-white border-pgm-green' : 'bg-white text-pgm-green border-pgm-line hover:border-pgm-green'}`}>
             {on ? '✓ ' : ''}Compare with 4 weeks earlier
           </button>
-          {on && <span className="text-xs text-gray-500">Dashed line: {weeksText}. Weekends line up.</span>}
+          {on && (
+            <span className="text-xs text-gray-500">
+              Dashed line: {weeksText}. Weekends line up.
+              {partial && firstMatched && <> Figures only go back to {trackingFrom ? dayLabel(trackingFrom.replace(/-/g, '')) : 'when tracking began'}, so visits are compared from {dayLabel(firstMatched)} on.</>}
+            </span>
+          )}
         </div>
       )}
       <dl className="grid grid-cols-3 gap-4 mb-5">
@@ -63,8 +78,8 @@ export default function VisitsByDayChart({ daily, totals, previous, weeksEarlier
           <div key={s.label}>
             <dt className="text-xs text-gray-500">{s.label}</dt>
             <dd className="text-2xl font-semibold text-pgm-ink tabular-nums tracking-tight mt-1">{nf(s.value)}</dd>
-            {s.prev ? <dd><Change change={pctChange(s.value, s.prev)} /></dd> : null}
-            {s.prev && on ? <dd className="text-[11px] text-gray-400">vs {nf(s.prev)}</dd> : null}
+            {s.prev ? <dd><Change change={pctChange((s as any).compareValue ?? s.value, s.prev)} /></dd> : null}
+            {s.prev && on ? <dd className="text-[11px] text-gray-400">{partial ? `${nf((s as any).compareValue)} vs ${nf(s.prev)}` : `vs ${nf(s.prev)}`}</dd> : null}
           </div>
         ))}
       </dl>

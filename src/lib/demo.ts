@@ -110,7 +110,7 @@ export function demoData(kind: Kind, days: number, area: Area = 'all'): unknown 
         dailySessions,
         fourWeeksEarlier: {
           start: shift(days + 28), end: shift(29),
-          sessions: dailySessions.reduce((t, d) => t + d.weeksAgo, 0), totalUsers: Math.round(2780 * scale), newUsers: Math.round(2010 * scale),
+          sessions: dailySessions.reduce((t, d) => t + d.weeksAgo, 0), totalUsers: Math.round(2780 * scale), newUsers: Math.round(2010 * scale), partial: false,
         },
       }
     }
