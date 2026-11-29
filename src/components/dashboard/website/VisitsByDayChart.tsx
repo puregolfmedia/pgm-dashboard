@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { Change } from '@/components/dashboard/MetricCard'
 import { pctChange } from '@/lib/utils'
@@ -10,8 +11,10 @@ const dayLabel = (ymd: string) =>
   new Date(`${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
 interface Props {
-  daily: { date: string; sessions: number; previous: number }[]
+  daily: { date: string; sessions: number; previous: number; weeksAgo?: number | null }[]
   totals: { sessions: number; totalUsers: number; newUsers: number }
+  /** The same dates 4 weeks earlier (same weekdays), shown when the comparison button is on */
+  weeksEarlier?: { start: string; end: string; sessions: number; totalUsers: number; newUsers: number } | null
   previous?: { sessions: number; totalUsers: number; newUsers: number }
   /** e.g. "the previous 30 days" */
   compareName: string
@@ -20,25 +23,48 @@ interface Props {
   trackingFrom?: string | null
 }
 
-/** Website visits each day, with the comparison period as a faint dashed line behind. */
-export default function VisitsByDayChart({ daily, totals, previous, compareName, className, trackingFrom }: Props) {
+const span = (a: string, b: string) => {
+  const f = (iso: string, month: boolean) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', ...(month && { month: 'short' }), timeZone: 'UTC' })
+  return a.slice(0, 7) === b.slice(0, 7) ? `${f(a, false)}–${f(b, true)}` : `${f(a, true)} – ${f(b, true)}`
+}
+
+/**
+ * Website visits each day. A button adds the same weekdays 4 weeks earlier as a
+ * dashed line (so weekends line up), and switches the totals' changes to match.
+ */
+export default function VisitsByDayChart({ daily, totals, previous, weeksEarlier, className, trackingFrom }: Props) {
+  const [comparing, setComparing] = useState(false)
   const data = daily.map((d) => ({ ...d, label: dayLabel(d.date) }))
-  const hasPrev = daily.some((d) => d.previous > 0)
+  const canCompare = !!weeksEarlier
+  const on = comparing && canCompare
+  const base = on ? weeksEarlier : previous
   const stats = [
-    { label: 'Visits', value: totals.sessions, prev: previous?.sessions },
-    { label: 'People', value: totals.totalUsers, prev: previous?.totalUsers },
-    { label: 'First-time visitors', value: totals.newUsers, prev: previous?.newUsers },
+    { label: 'Visits', value: totals.sessions, prev: base?.sessions },
+    { label: 'People', value: totals.totalUsers, prev: base?.totalUsers },
+    { label: 'First-time visitors', value: totals.newUsers, prev: base?.newUsers },
   ]
+  const weeksText = weeksEarlier ? `${span(weeksEarlier.start, weeksEarlier.end)} (same weekdays)` : ''
 
   return (
     <WidgetCard className={className} title="Website visits by day"
-      intro={`Each visit to the website, day by day.${hasPrev ? ` The dashed line is ${compareName}, for comparison.` : ''} One person can make several visits.`}>
+      intro="Each visit to the website, day by day. One person can make several visits.">
+      {canCompare && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 -mt-1 mb-4">
+          <button type="button" onClick={() => setComparing((c) => !c)} aria-pressed={on}
+            className={`text-xs font-medium rounded-full px-3 py-1.5 border transition-colors ${on
+              ? 'bg-pgm-green text-white border-pgm-green' : 'bg-white text-pgm-green border-pgm-line hover:border-pgm-green'}`}>
+            {on ? '✓ ' : ''}Compare with 4 weeks earlier
+          </button>
+          {on && <span className="text-xs text-gray-500">Dashed line: {weeksText}. Weekends line up.</span>}
+        </div>
+      )}
       <dl className="grid grid-cols-3 gap-4 mb-5">
         {stats.map((s) => (
           <div key={s.label}>
             <dt className="text-xs text-gray-500">{s.label}</dt>
             <dd className="text-2xl font-semibold text-pgm-ink tabular-nums tracking-tight mt-1">{nf(s.value)}</dd>
             {s.prev ? <dd><Change change={pctChange(s.value, s.prev)} /></dd> : null}
+            {s.prev && on ? <dd className="text-[11px] text-gray-400">vs {nf(s.prev)}</dd> : null}
           </div>
         ))}
       </dl>
@@ -63,9 +89,9 @@ export default function VisitsByDayChart({ daily, totals, previous, compareName,
               labelStyle={{ color: '#142019', fontWeight: 600 }}
               formatter={(v: any, name: any) => [nf(Number(v)), String(name)]}
             />
-            {hasPrev && (
-              <Line type="monotone" dataKey="previous" name={`Same day, ${compareName}`} stroke="#A9B4AC" strokeWidth={1.5}
-                strokeDasharray="4 4" dot={false} activeDot={false} />
+            {on && (
+              <Line type="monotone" dataKey="weeksAgo" name="Same weekday, 4 weeks earlier" stroke="#B08A4A" strokeWidth={1.75}
+                strokeDasharray="5 4" dot={false} activeDot={{ r: 3, fill: '#B08A4A' }} isAnimationActive={false} />
             )}
             <Line type="monotone" dataKey="sessions" name="Visits" stroke="#084724" strokeWidth={2.25} dot={false}
               activeDot={{ r: 4, fill: '#084724', stroke: '#fff', strokeWidth: 2 }} />

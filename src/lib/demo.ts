@@ -82,8 +82,11 @@ export function demoData(kind: Kind, days: number, area: Area = 'all'): unknown 
           date: d.toISOString().slice(0, 10).replace(/-/g, ''),
           sessions: Math.round(base * (0.8 + r() * 0.4)),
           previous: Math.round(base * 0.82 * (0.8 + r() * 0.4)),
+          // Same weekday 4 weeks earlier, so it carries the same weekend lift
+          weeksAgo: Math.round(base * 0.88 * (0.85 + r() * 0.3)),
         }
       })
+      const shift = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10) }
       return {
         totalUsers: Math.round(3050 * scale), newUsers: Math.round(2210 * scale), sessions: Math.round(4180 * scale),
         bounceRate: 0.38, avgSessionDuration: 112, pagesPerSession: 2.8, engagementRate: 0.62,
@@ -105,6 +108,10 @@ export function demoData(kind: Kind, days: number, area: Area = 'all'): unknown 
           { channel: 'Referral', sessions: Math.round(140 * scale), users: Math.round(110 * scale), enquiries: Math.round(2 * scale) },
         ],
         dailySessions,
+        fourWeeksEarlier: {
+          start: shift(days + 28), end: shift(29),
+          sessions: dailySessions.reduce((t, d) => t + d.weeksAgo, 0), totalUsers: Math.round(2780 * scale), newUsers: Math.round(2010 * scale),
+        },
       }
     }
     case 'membership': {

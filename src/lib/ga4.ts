@@ -358,8 +358,11 @@ export interface GA4VisitorMetrics extends VisitorTotals {
   previous: VisitorTotals
   deviceBreakdown: { device: string; sessions: number }[]
   channelBreakdown: { channel: string; sessions: number; users: number; enquiries: number }[]
-  /** One row per day of the chosen dates; `previous` is the matching day of the comparison period */
-  dailySessions: { date: string; sessions: number; previous: number }[]
+  /** One row per day of the chosen dates; `previous` is the matching day of the comparison period,
+   *  `weeksAgo` the same weekday 4 weeks earlier (null before tracking began) */
+  dailySessions: { date: string; sessions: number; previous: number; weeksAgo?: number | null }[]
+  /** The same dates 4 weeks earlier, so weekends line up; null when tracking hadn't started */
+  fourWeeksEarlier?: { start: string; end: string; sessions: number; totalUsers: number; newUsers: number } | null
 }
 
 export async function fetchGA4Visitors(
@@ -379,7 +382,13 @@ export async function fetchGA4Visitors(
   ]
 
   const bookingWindow = clip(r.start, r.end, bookingsFromDate(tracking))
-  const [[summary], [devices], [channels], [channelBookings], [dailyNow], [dailyPrev], [newVsReturning]] = await Promise.all([
+  // The same dates 4 weeks earlier (same weekdays), for the chart's comparison button
+  const shift = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 28); return d.toISOString().slice(0, 10) }
+  const weeks = { startDate: shift(r.start), endDate: shift(r.end) }
+  const weeksOk = !tracking?.websiteFrom || weeks.startDate >= tracking.websiteFrom
+  const none = Promise.resolve([{ rows: [] as any[] }] as const)
+
+  const [[summary], [devices], [channels], [channelBookings], [dailyNow], [dailyPrev], [newVsReturning], [weeksSummary], [weeksDaily]] = await Promise.all([
     client.runReport({
       property,
       dateRanges: both,
@@ -426,6 +435,10 @@ export async function fetchGA4Visitors(
       dimensions: [{ name: 'newVsReturning' }],
       metrics: [{ name: 'activeUsers' }],
     }),
+    !weeksOk ? none : client.runReport({
+      property, dateRanges: [weeks], metrics: [{ name: 'activeUsers' }, { name: 'sessions' }, { name: 'newUsers' }],
+    }),
+    !weeksOk ? none : client.runReport({ property, dateRanges: [weeks], dimensions: [{ name: 'date' }], metrics: [{ name: 'sessions' }] }),
   ])
 
   // With two date ranges and no other dimension, GA4 labels each row with the range name
@@ -453,6 +466,8 @@ export async function fetchGA4Visitors(
   const bookingsByChannel = toMap(channelBookings.rows)
   const nowByDay = toMap(dailyNow.rows)
   const prevByDay = toMap(dailyPrev.rows)
+  const weeksByDay = toMap(weeksDaily.rows)
+  const weeksVal = (i: number) => parseFloat(weeksSummary.rows?.[0]?.metricValues?.[i]?.value ?? '0')
 
   // Every day of the period, lined up with the same position in the comparison period
   const ymd = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, '')
@@ -466,7 +481,11 @@ export async function fetchGA4Visitors(
   const last = r.end.replace(/-/g, '')
   const dailySessions: GA4VisitorMetrics['dailySessions'] = []
   while (ymd(day) <= last) {
-    dailySessions.push({ date: ymd(day), sessions: nowByDay.get(ymd(day)) ?? 0, previous: prevByDay.get(ymd(prevDay)) ?? 0 })
+    const weeksDay = new Date(day); weeksDay.setUTCDate(weeksDay.getUTCDate() - 28)
+    dailySessions.push({
+      date: ymd(day), sessions: nowByDay.get(ymd(day)) ?? 0, previous: prevByDay.get(ymd(prevDay)) ?? 0,
+      weeksAgo: weeksOk ? weeksByDay.get(ymd(weeksDay)) ?? 0 : null,
+    })
     day.setUTCDate(day.getUTCDate() + 1)
     prevDay.setUTCDate(prevDay.getUTCDate() + 1)
   }
@@ -488,6 +507,10 @@ export async function fetchGA4Visitors(
       }
     }),
     dailySessions,
+    fourWeeksEarlier: weeksOk ? {
+      start: weeks.startDate, end: weeks.endDate,
+      sessions: weeksVal(1), totalUsers: weeksVal(0), newUsers: Math.min(weeksVal(2), weeksVal(0)),
+    } : null,
   }
 }
 
