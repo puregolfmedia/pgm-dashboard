@@ -20,6 +20,9 @@ import MembershipTracker, { type MembershipData } from '@/components/dashboard/M
 import Button from '@/components/ui/Button'
 import Icon from '@/components/ui/Icon'
 import { pctChange } from '@/lib/utils'
+import AdsDetail from '@/components/dashboard/AdsDetail'
+import SocialSection from '@/components/dashboard/SocialSection'
+import EmailResults from '@/components/dashboard/EmailResults'
 import { buildSummary } from '@/lib/summary'
 import type { GoalProgress } from '@/lib/goals'
 
@@ -57,6 +60,9 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
   const [seo, setSeo] = useState<Loaded<any>>(empty)
   const [membership, setMembership] = useState<Loaded<MembershipData>>(empty)
   const [paid, setPaid] = useState<Loaded<any>>(empty)
+  const [social, setSocial] = useState<Loaded<any>>(empty)
+  // Enquiries over the same dates as the emails, to count those that came from emails
+  const [emailEnquiries, setEmailEnquiries] = useState<any[] | null>(null)
   const [email, setEmail] = useState<Loaded<any>>(empty)
   const [emailLoading, setEmailLoading] = useState(true)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
@@ -77,8 +83,9 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
     Promise.all([
       load(`/api/dashboard/overview?${q}`), load(`/api/dashboard/visitors?${q}`), load(`/api/dashboard/notes?${q}`),
       load(`/api/dashboard/seo?${q}`), load(`/api/dashboard/paid-social?${q}`), load(`/api/dashboard/membership?${q}`),
-    ]).then(([o, v, n, s, p, mem]) => {
-      setOverview(o); setVisitors(v); setNotes(n.data ?? []); setSeo(s); setPaid(p); setMembership(mem)
+      load(`/api/dashboard/social?${q}`),
+    ]).then(([o, v, n, s, p, mem, so]) => {
+      setOverview(o); setVisitors(v); setNotes(n.data ?? []); setSeo(s); setPaid(p); setMembership(mem); setSocial(so)
       setLastUpdated(new Date())
       setLoading(false)
     })
@@ -94,6 +101,7 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
       const from = start ?? new Date(Date.now() - 90 * 86_400_000).toISOString().slice(0, 10)
       setEmailLoading(true)
       load(`/api/dashboard/email?clientId=${clientId}&from=${from}&to=${to}`).then((e) => { setEmail(e); setEmailLoading(false) })
+      load(`/api/dashboard/enquiries?clientId=${clientId}&from=${from}&to=${to}`).then((r) => setEmailEnquiries(r.data?.enquiries ?? null))
     })
   }, [clientId])
 
@@ -126,6 +134,23 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
   const searchOn = !notConnected(seo.error)
   const emailOn = !notConnected(email.error)
   const websiteOn = !notConnected(overview.error)
+  const socialOn = !!social.data
+  // Brand awareness: searches for the club by name, people coming straight to the website, and people reached on social and by ads
+  const brand = seo.data?.brand
+  const direct = visitors.data?.channelBreakdown?.find((c: any) => c.channel === 'Direct')
+  const awareness = [
+    brand && { label: 'Searches for the club’s name', help: `Times the website appeared in Google for searches containing ${brand.terms.map((t: string) => `“${t}”`).join(' or ')}. More people searching for the club by name means more people know of it.`,
+      value: nf(brand.current.impressions), change: pctChange(brand.current.impressions, brand.previous.impressions) },
+    brand && { label: 'Clicks from those searches', help: 'Times people searching for the club by name clicked through to the website.',
+      value: nf(brand.current.clicks), change: pctChange(brand.current.clicks, brand.previous.clicks) },
+    direct && { label: 'Visits typed in directly', help: 'Visits from people who typed the web address or used a bookmark, rather than arriving from a search, ad or link.',
+      value: nf(direct.sessions), change: 0 },
+    social.data?.instagram?.current?.reach != null && { label: 'People reached on Instagram', help: 'Different people who saw the club’s own Instagram posts, reels or stories.',
+      value: nf(social.data.instagram.current.reach), change: pctChange(social.data.instagram.current.reach, social.data.instagram.previous.reach ?? 0) },
+    paid.data?.current?.reach != null && { label: 'People reached by ads', help: 'Different people who saw at least one Facebook or Instagram ad.',
+      value: nf(paid.data.current.reach), change: pctChange(paid.data.current.reach, paid.data.previous?.reach ?? 0) },
+  ].filter(Boolean) as { label: string; help: string; value: string; change: number }[]
+  const awarenessOn = !loading && awareness.length >= 2
   // Membership shows on the whole-club and golf views once there's something to show
   const mem = membership.data
   const membershipOn = SHOW_MEMBERSHIP && !!mem && (mem.goal.target != null || mem.history.length > 0 || (mem.enquiries?.total ?? 0) > 0 || isAdmin)
@@ -163,7 +188,9 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
     websiteOn && { id: 'website', title: 'Website', icon: 'website' },
     emailOn && { id: 'email', title: 'Email', icon: 'email' },
     searchOn && { id: 'google', title: 'Google search', icon: 'search' },
+    socialOn && { id: 'social', title: 'Social', icon: 'social' },
     adsOn && { id: 'ads', title: 'Ads', icon: 'ads' },
+    awarenessOn && { id: 'awareness', title: 'Brand awareness', icon: 'eye' },
   ].filter(Boolean) as { id: string; title: string; icon: string }[]
   // Jump to a section, briefly highlighting it so it's clear where you landed
   const goTo = (id: string) => {
@@ -315,6 +342,7 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
         <Section icon="email" id="email" title="Email marketing"
           intro={`Every email sent${emailSince ? ` since ${longDate(emailSince)}` : ' in the last 90 days'}, how many people opened it, and how many clicked a link. This section isn’t affected by the dates chosen above.`}>
           <EmailCampaigns data={email.data} loading={emailLoading} error={email.error} />
+          <EmailResults data={email.data} enquiries={emailEnquiries} loading={emailLoading} />
         </Section>
       ) : isAdmin && <p className="text-xs text-gray-400">Email (Mailchimp) isn’t connected for this club yet.</p>}
 
@@ -323,11 +351,13 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
         <Section icon="search" id="google" tinted title="Google search" intro={`How your website shows up when people search on Google (not paid ads). Google’s figures run about two days behind.`}>
           {seo.error ? <p className="text-sm text-gray-400 bg-white border border-pgm-line rounded-xl p-5">{seo.error}</p> : (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <MetricCard label="Clicks from Google" help="Times someone clicked through to your website from Google search results."
                   value={seo.data ? nf(seo.data.current.clicks) : '—'} change={seo.data ? pctChange(seo.data.current.clicks, seo.data.previous.clicks) : 0} changePeriod={cmp} loading={loading} />
                 <MetricCard label="Times shown in Google" help="Times your website appeared in someone’s Google search results."
                   value={seo.data ? nf(seo.data.current.impressions) : '—'} change={seo.data ? pctChange(seo.data.current.impressions, seo.data.previous.impressions) : 0} changePeriod={cmp} loading={loading} />
+                <MetricCard label="Click rate" help="Of the times the website appeared in Google, the % that someone clicked."
+                  value={seo.data ? `${seo.data.current.ctr}%` : '—'} change={seo.data ? pctChange(seo.data.current.ctr, seo.data.previous.ctr) : 0} changePeriod={cmp} loading={loading} />
                 <MetricCard label="Average Google position" help="Where your website usually ranks. 1 is the top; 1–10 is the first page. Lower is better."
                   value={seo.data ? seo.data.current.position.toFixed(1) : '—'} change={0} changePeriod={seo.data?.previous?.position ? `was ${seo.data.previous.position.toFixed(1)}` : undefined} loading={loading} />
               </div>
@@ -348,6 +378,7 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
             <MetricCard label="Click rate" help="The % of people who saw an ad and clicked it." value={paid.data.metrics.ctr.value} change={paid.data.metrics.ctr.change} changePeriod={cmp} loading={loading} />
             <MetricCard label="Cost per click" help="Ad spend divided by clicks." value={paid.data.metrics.cpc?.value ?? '—'} change={0} loading={loading} />
           </div>
+          <AdsDetail now={paid.data.current} before={paid.data.previous} enquiries={enquiries.data?.enquiries ?? null} cmp={cmp} loading={loading} />
           {(paid.data.campaigns ?? []).length > 0 && (
             <div className="bg-white border border-pgm-line rounded-xl overflow-x-auto">
               <table className="w-full text-sm">
@@ -355,8 +386,11 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
                   <th className="text-left px-5 py-3 font-medium text-pgm-ink">Ad campaign</th>
                   <th className="text-right px-5 py-3 font-medium text-pgm-ink">Spent</th>
                   <th className="text-right px-5 py-3 font-medium text-pgm-ink">Times shown</th>
+                  <th className="text-right px-5 py-3 font-medium text-pgm-ink">Reached</th>
                   <th className="text-right px-5 py-3 font-medium text-pgm-ink">Clicks</th>
                   <th className="text-right px-5 py-3 font-medium text-pgm-ink">Click rate</th>
+                  <th className="text-right px-5 py-3 font-medium text-pgm-ink">Leads</th>
+                  <th className="text-right px-5 py-3 font-medium text-pgm-ink">Cost per lead</th>
                 </tr></thead>
                 <tbody className="divide-y divide-gray-50">
                   {paid.data.campaigns.map((c: any, i: number) => (
@@ -364,8 +398,11 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
                       <td className="px-5 py-3 text-pgm-ink">{c.name}</td>
                       <td className="px-5 py-3 text-right tabular-nums">{gbp(c.spend)}</td>
                       <td className="px-5 py-3 text-right tabular-nums">{nf(c.impressions)}</td>
+                      <td className="px-5 py-3 text-right tabular-nums">{c.reach != null ? nf(c.reach) : '—'}</td>
                       <td className="px-5 py-3 text-right tabular-nums">{nf(c.clicks)}</td>
                       <td className="px-5 py-3 text-right tabular-nums">{c.ctr.toFixed(2)}%</td>
+                      <td className="px-5 py-3 text-right tabular-nums">{c.leads != null ? nf(c.leads) : '—'}</td>
+                      <td className="px-5 py-3 text-right tabular-nums">{c.leads ? `£${(c.spend / c.leads).toFixed(2)}` : '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -374,6 +411,22 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
           )}
         </Section>
       ) : isAdmin && <p className="text-xs text-gray-400">Facebook & Instagram ads aren’t connected for this club yet.</p>}
+
+      {/* Organic social */}
+      {socialOn ? (
+        <Section icon="social" id="social" tinted title="Instagram & Facebook" intro="The club’s own posts (not ads): who saw them, how people reacted, and which posts did best.">
+          <SocialSection data={social.data} cmp={cmp} loading={loading} isAdmin={isAdmin} />
+        </Section>
+      ) : isAdmin && social.error && !/not configured/i.test(social.error) && <p className="text-xs text-gray-400">{social.error}</p>}
+
+      {/* Brand awareness */}
+      {awarenessOn && (
+        <Section icon="eye" id="awareness" title="Brand awareness" intro="Signs of how many people know of the club: searching for it by name, coming straight to the website, and seeing it on social media.">
+          <div className={`grid grid-cols-2 ${awareness.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-3 sm:gap-4`}>
+            {awareness.map((a) => <MetricCard key={a.label} label={a.label} help={a.help} value={a.value} change={a.change} changePeriod={a.change ? cmp : undefined} loading={loading} />)}
+          </div>
+        </Section>
+      )}
 
       <p className="text-xs text-gray-400 border-t border-gray-200 pt-4">
         Figures come from Google Analytics, Google Search Console, Mailchimp and Meta, and are refreshed every 10 minutes.
