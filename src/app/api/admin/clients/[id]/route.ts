@@ -41,7 +41,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 
   const body = await request.json()
   const { ga4PropertyId, ga4ServiceAccountJson, ga4BookingEventName, ga4MembershipEventName,
-          metaAdAccountId, metaAccessToken, metaPageId, brandTerms, emailOctopusApiKey,
+          metaAdAccountId, metaAccessToken, metaPageId, brandTerms, memberPageWords, emailOctopusApiKey,
           mailchimpApiKey, mailchimpListId, searchConsoleSiteUrl, bookingGoalLabel, membershipGoalLabel, ga4GolfEventNames, golfPageWords, clubhousePageWords, logoUrl, brandColor, reportingStartDate, ga4TrackingStartDate, ga4BookingStartDate, newPassword, passwordResetRequired } = body
 
   // Handle password reset
@@ -109,6 +109,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   if (typeof ga4GolfEventNames === 'string') configData.ga4GolfEventNames = list(ga4GolfEventNames, false)
   if (typeof golfPageWords === 'string') configData.golfPageWords = list(golfPageWords, true)
   if (typeof clubhousePageWords === 'string') configData.clubhousePageWords = list(clubhousePageWords, true)
+  if (typeof memberPageWords === 'string') configData.memberPageWords = list(memberPageWords, true)
   if (searchConsoleSiteUrl !== undefined) configData.searchConsoleSiteUrl = searchConsoleSiteUrl.trim() || null
   for (const [key, value] of [['ga4TrackingStartDate', ga4TrackingStartDate], ['ga4BookingStartDate', ga4BookingStartDate]] as const) {
     if (value === undefined) continue

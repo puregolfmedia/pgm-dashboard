@@ -8,6 +8,7 @@ import Input from '@/components/ui/Input'
 import Link from 'next/link'
 import ClientExtrasAdmin from './ClientExtrasAdmin'
 import ClubLogins from './ClubLogins'
+import MonthlyReport from './MonthlyReport'
 import ClientHealthBanner from '@/components/admin/ClientHealthBanner'
 
 export default function EditClientPage() {
@@ -28,6 +29,7 @@ export default function EditClientPage() {
     metaAccessToken: '',
     metaPageId: '',
     brandTerms: '',
+    memberPageWords: '',
     emailOctopusApiKey: '',
     mailchimpApiKey: '',
     mailchimpListId: '',
@@ -64,6 +66,7 @@ export default function EditClientPage() {
             metaAccessToken: '',
             metaPageId: cfg.metaPageId ?? '',
             brandTerms: cfg.brandTerms ?? '',
+            memberPageWords: cfg.memberPageWords ?? '',
             emailOctopusApiKey: '',
             mailchimpApiKey: '',
             mailchimpListId: cfg.mailchimpListId ?? '',
@@ -344,6 +347,15 @@ export default function EditClientPage() {
                 value={form.brandTerms}
                 onChange={set('brandTerms')}
               />
+              <div className="mt-4">
+                <Input
+                  label="Members-only pages"
+                  hint="Parts of page addresses only members use, separated by commas, so member visits are shown apart from prospects. Leave empty for the usual ClubV1 pages: /login, /diary, index.lasso."
+                  placeholder="/login, /diary, index.lasso"
+                  value={form.memberPageWords}
+                  onChange={set('memberPageWords')}
+                />
+              </div>
             </div>
           </div>
 
@@ -395,6 +407,8 @@ export default function EditClientPage() {
         </form>
 
         <ClientExtrasAdmin clientId={id} intakeToken={client.intakeToken ?? null} />
+
+        <MonthlyReport clientId={id} />
 
         <ClubLogins clientId={id} />
       </div>

@@ -4,7 +4,7 @@ import { demoData } from '@/lib/demo'
 import { areaFromParams, areaWords, matchesArea, type Area } from '@/lib/areas'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { fetchMetaOverview, fetchMetaCampaigns } from '@/lib/meta'
+import { fetchMetaOverview, fetchMetaCampaigns, fetchMetaCampaignStarts } from '@/lib/meta'
 import { cacheGet, cacheSet, makeCacheKey } from '@/lib/cache'
 import { formatCurrency, formatPercent, pctChange } from '@/lib/utils'
 import type { ApiResponse } from '@/types/api'
@@ -32,7 +32,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ data, lastUpdated: new Date().toISOString(), error: null })
   }
 
-  const cacheKey = makeCacheKey(requestedClientId, 'paid-social-v2', range.key)
+  const cacheKey = makeCacheKey(requestedClientId, 'paid-social-v3', range.key)
   const cached = await cacheGet<any>(cacheKey)
   if (cached) return NextResponse.json({ data: scopeToArea(cached.data, area, config), lastUpdated: cached.fetchedAt, error: null })
 
@@ -41,9 +41,11 @@ export async function GET(request: Request) {
   }
 
   try {
-    const [overview, campaigns] = await Promise.all([
+    const [overview, campaigns, starts] = await Promise.all([
       fetchMetaOverview(config.metaAdAccountId, config.metaAccessToken, range),
       fetchMetaCampaigns(config.metaAdAccountId, config.metaAccessToken, range),
+      // Only for marking on charts, so a failure here doesn't matter
+      fetchMetaCampaignStarts(config.metaAdAccountId, config.metaAccessToken, range).catch(() => []),
     ])
 
     const data = {
@@ -60,6 +62,7 @@ export async function GET(request: Request) {
       current: overview.current,
       previous: overview.previous,
       campaigns,
+      campaignStarts: starts,
     }
 
     const result = await cacheSet(cacheKey, data)

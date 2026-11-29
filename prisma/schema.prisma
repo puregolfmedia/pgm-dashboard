@@ -301,6 +301,14 @@ model DataSourceConfig {
   // Words that mean someone searched for the club by name (comma-separated),
   // e.g. "hennerton". Left empty, worked out from the website address.
   brandTerms               String?
+  // Pages only members use (comma-separated address parts, e.g. /login, /diary),
+  // so member visits can be shown apart from prospects. Empty: sensible defaults.
+  memberPageWords          String?
+  // Monthly report email: who gets it (comma-separated emails), whether it's on,
+  // and when it last went (so it's never sent twice for the same month)
+  reportEnabled            Boolean  @default(false)
+  reportRecipients         String?
+  reportLastSentFor        String?
 
   // Email Octopus
   emailOctopusApiKey       String?
