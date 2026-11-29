@@ -7,6 +7,8 @@ import BookingsByDayChart, { type ChartNote } from '@/components/dashboard/Booki
 import VisitsByDayChart from '@/components/dashboard/website/VisitsByDayChart'
 import VisitLengthCard from '@/components/dashboard/website/VisitLengthCard'
 import DeviceBreakdown from '@/components/dashboard/website/DeviceBreakdown'
+import MembersCard from '@/components/dashboard/website/MembersCard'
+import ClickTypesCard from '@/components/dashboard/website/ClickTypesCard'
 import ChannelBreakdown from '@/components/dashboard/website/ChannelBreakdown'
 import TopLandingPagesTable from '@/components/dashboard/TopLandingPagesTable'
 import FilterBar, { useDateRange, compareText } from '@/components/dashboard/FilterBar'
@@ -61,6 +63,7 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
   const [membership, setMembership] = useState<Loaded<MembershipData>>(empty)
   const [paid, setPaid] = useState<Loaded<any>>(empty)
   const [social, setSocial] = useState<Loaded<any>>(empty)
+  const [clicks, setClicks] = useState<Loaded<any>>(empty)
   // Enquiries over the same dates as the emails, to count those that came from emails
   const [emailEnquiries, setEmailEnquiries] = useState<any[] | null>(null)
   const [email, setEmail] = useState<Loaded<any>>(empty)
@@ -83,9 +86,9 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
     Promise.all([
       load(`/api/dashboard/overview?${q}`), load(`/api/dashboard/visitors?${q}`), load(`/api/dashboard/notes?${q}`),
       load(`/api/dashboard/seo?${q}`), load(`/api/dashboard/paid-social?${q}`), load(`/api/dashboard/membership?${q}`),
-      load(`/api/dashboard/social?${q}`),
-    ]).then(([o, v, n, s, p, mem, so]) => {
-      setOverview(o); setVisitors(v); setNotes(n.data ?? []); setSeo(s); setPaid(p); setMembership(mem); setSocial(so)
+      load(`/api/dashboard/social?${q}`), load(`/api/dashboard/clicks?${q}`),
+    ]).then(([o, v, n, s, p, mem, so, cl]) => {
+      setOverview(o); setVisitors(v); setNotes(n.data ?? []); setSeo(s); setPaid(p); setMembership(mem); setSocial(so); setClicks(cl)
       setLastUpdated(new Date())
       setLoading(false)
     })
@@ -135,6 +138,12 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
   const emailOn = !notConnected(email.error)
   const websiteOn = !notConnected(overview.error)
   const socialOn = !!social.data
+  // Emails sent, ad campaigns started and notes, to mark on the visits chart
+  const chartMarkers = [
+    ...((email.data?.campaigns ?? []) as any[]).filter((c) => c.sentAt).map((c) => ({ date: String(c.sentAt).slice(0, 10), kind: 'email' as const, text: `Email: ${c.name}` })),
+    ...((paid.data?.campaignStarts ?? []) as any[]).map((c) => ({ date: c.date, kind: 'ad' as const, text: `Ad campaign started: ${c.name}` })),
+    ...notes.map((n) => ({ date: String(n.date).slice(0, 10), kind: 'note' as const, text: n.text })),
+  ]
   // Brand awareness: searches for the club by name, people coming straight to the website, and people reached on social and by ads
   const brand = seo.data?.brand
   const direct = visitors.data?.channelBreakdown?.find((c: any) => c.channel === 'Direct')
@@ -321,9 +330,15 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
               {v && (
                 <>
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
-                    <VisitsByDayChart className="lg:col-span-2" daily={v.dailySessions ?? []} totals={v} previous={v.previous} weeksEarlier={v.fourWeeksEarlier} compareName={compareName} trackingFrom={tracking?.websiteFrom} />
+                    <VisitsByDayChart className="lg:col-span-2" daily={v.dailySessions ?? []} totals={v} previous={v.previous} weeksEarlier={v.fourWeeksEarlier} markers={chartMarkers} compareName={compareName} trackingFrom={tracking?.websiteFrom} />
                     <VisitLengthCard now={v} prev={v.previous} />
                   </div>
+                  {(v.members || clicks.data) && (
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
+                      {v.members && <MembersCard totals={v} previous={v.previous} members={v.members} />}
+                      {clicks.data && <ClickTypesCard className={v.members ? 'lg:col-span-2' : 'lg:col-span-3'} data={clicks.data} isAdmin={isAdmin} />}
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
                     <ChannelBreakdown className="lg:col-span-2" data={v.channelBreakdown ?? []} label={label} />
                     <DeviceBreakdown data={v.deviceBreakdown ?? []} />

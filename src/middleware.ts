@@ -27,6 +27,11 @@ export default auth((req) => {
     return NextResponse.next()
   }
 
+  // Scheduled jobs check their own secret (CRON_SECRET)
+  if (nextUrl.pathname.startsWith('/api/cron/')) {
+    return NextResponse.next()
+  }
+
   if (nextUrl.pathname.startsWith('/api/auth/')) {
     return NextResponse.next()
   }

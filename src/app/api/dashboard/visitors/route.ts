@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { fetchGA4Visitors } from '@/lib/ga4'
 import { trackingDates, canCompare } from '@/lib/tracking'
 import { areaFromParams, areaWords, areaEvents } from '@/lib/areas'
+import { memberWords } from '@/lib/members'
 import { cacheGet, cacheSet, makeCacheKey } from '@/lib/cache'
 import type { ApiResponse } from '@/types/api'
 
@@ -32,7 +33,7 @@ export async function GET(request: Request) {
   const demo = await demoResponse(requestedClientId, 'visitors', days, area)
   if (demo) return demo
 
-  const cacheKey = makeCacheKey(requestedClientId, 'visitors-v8', `${range.key}:${area}`)
+  const cacheKey = makeCacheKey(requestedClientId, 'visitors-v9', `${range.key}:${area}`)
   const cached = await cacheGet<any>(cacheKey)
   if (cached) return NextResponse.json({ data: cached.data, lastUpdated: cached.fetchedAt, error: null })
 
@@ -43,11 +44,12 @@ export async function GET(request: Request) {
 
   try {
     const tracking = { ...trackingDates(config), pages: areaWords(area, config) }
-    const full = await fetchGA4Visitors(config.ga4PropertyId, config.ga4ServiceAccountJson, areaEvents(area, config), range, tracking)
+    const full = await fetchGA4Visitors(config.ga4PropertyId, config.ga4ServiceAccountJson, areaEvents(area, config), range, tracking, memberWords(config.memberPageWords))
     // No comparison when the earlier period starts before tracking did
     const data = canCompare(range, tracking).visits ? full : {
       ...full,
       previous: undefined,
+      members: full.members ? { ...full.members, previous: null } : null,
       dailySessions: full.dailySessions.map((d) => ({ ...d, previous: 0 })),
     }
     const result = await cacheSet(cacheKey, data)

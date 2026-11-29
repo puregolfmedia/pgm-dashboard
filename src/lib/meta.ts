@@ -144,3 +144,15 @@ export async function fetchMetaCampaigns(
     roas: row.purchase_roas?.[0]?.value ? parseFloat(row.purchase_roas[0].value) : null,
   }))
 }
+
+/** Campaigns that started within the dates, for marking on charts. */
+export async function fetchMetaCampaignStarts(adAccountId: string, encryptedToken: string, days: number | DateRange): Promise<{ name: string; date: string }[]> {
+  const token = decrypt(encryptedToken)
+  const { start, end } = toRange(days)
+  const res = await axios.get(`${BASE_URL}/act_${adAccountId}/campaigns`, {
+    params: { access_token: token, fields: 'name,start_time', limit: 100 },
+  })
+  return (res.data?.data ?? [])
+    .map((c: any) => ({ name: c.name as string, date: String(c.start_time ?? '').slice(0, 10) }))
+    .filter((c: { date: string }) => c.date >= start && c.date <= end)
+}

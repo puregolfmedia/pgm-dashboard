@@ -108,6 +108,7 @@ export function demoData(kind: Kind, days: number, area: Area = 'all'): unknown 
           { channel: 'Referral', sessions: Math.round(140 * scale), users: Math.round(110 * scale), enquiries: Math.round(2 * scale) },
         ],
         dailySessions,
+        members: { sessions: Math.round(1310 * scale), people: Math.round(420 * scale), previous: { sessions: Math.round(1240 * scale), people: Math.round(405 * scale) } },
         fourWeeksEarlier: {
           start: shift(days + 28), end: shift(29),
           sessions: dailySessions.reduce((t, d) => t + d.weeksAgo, 0), totalUsers: Math.round(2780 * scale), newUsers: Math.round(2010 * scale), partial: false,

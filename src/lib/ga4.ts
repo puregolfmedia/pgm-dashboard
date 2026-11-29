@@ -1,5 +1,6 @@
 import { BetaAnalyticsDataClient } from '@google-analytics/data'
 import { decrypt } from './crypto'
+import { memberPageFilter } from './members'
 import { toRange, type DateRange } from './dateRange'
 import type { DailyBooking, LandingPage, TrafficSource } from '@/types/dashboard'
 
@@ -366,6 +367,8 @@ export interface GA4VisitorMetrics extends VisitorTotals {
    * part-way through, only the days with figures are covered (`partial`), and
    * people counts are left out because they can't be split by day.
    */
+  /** Visits and people that included a members-only page (signing in, the diary…) */
+  members?: { sessions: number; people: number; previous: { sessions: number; people: number } | null } | null
   fourWeeksEarlier?: { start: string; end: string; sessions: number; totalUsers: number | null; newUsers: number | null; partial: boolean } | null
 }
 
@@ -374,7 +377,9 @@ export async function fetchGA4Visitors(
   encryptedServiceAccountJson: string,
   bookingEventName: string,
   days: number | DateRange = 30,
-  tracking?: TrackingDates
+  tracking?: TrackingDates,
+  /** Address parts of members-only pages; see src/lib/members.ts */
+  memberPages?: string[]
 ): Promise<GA4VisitorMetrics> {
   const client = scoped(encryptedServiceAccountJson, tracking?.pages)
   const r = toRange(days)
@@ -394,7 +399,7 @@ export async function fetchGA4Visitors(
   const weeksOk = weeks.startDate <= weeks.endDate
   const none = Promise.resolve([{ rows: [] as any[] }] as const)
 
-  const [[summary], [devices], [channels], [channelBookings], [dailyNow], [dailyPrev], [newVsReturning], [weeksSummary], [weeksDaily]] = await Promise.all([
+  const [[summary], [devices], [channels], [channelBookings], [dailyNow], [dailyPrev], [newVsReturning], [weeksSummary], [weeksDaily], [members]] = await Promise.all([
     client.runReport({
       property,
       dateRanges: both,
@@ -445,6 +450,10 @@ export async function fetchGA4Visitors(
       property, dateRanges: [weeks], metrics: [{ name: 'activeUsers' }, { name: 'sessions' }, { name: 'newUsers' }],
     }),
     !weeksOk ? none : client.runReport({ property, dateRanges: [weeks], dimensions: [{ name: 'date' }], metrics: [{ name: 'sessions' }] }),
+    // Visits that included a members-only page, and the people who made them
+    !memberPages?.length ? none : client.runReport({
+      property, dateRanges: both, metrics: [{ name: 'sessions' }, { name: 'activeUsers' }], dimensionFilter: memberPageFilter(memberPages),
+    }),
   ])
 
   // With two date ranges and no other dimension, GA4 labels each row with the range name
@@ -460,6 +469,10 @@ export async function fetchGA4Visitors(
       totalUsers: v(0), newUsers: Math.min(firstTime, v(0)), sessions: v(2), bounceRate: v(3),
       avgSessionDuration: v(4), pagesPerSession: v(5), engagementRate: v(6),
     }
+  }
+  const memberRow = (name: string) => {
+    const row = (members.rows ?? []).find((x: any) => x.dimensionValues?.[0]?.value === name) ?? (name === 'current' && members.rows?.length === 1 ? members.rows[0] : null)
+    return row ? { sessions: parseFloat(row.metricValues?.[0]?.value ?? '0'), people: parseFloat(row.metricValues?.[1]?.value ?? '0') } : { sessions: 0, people: 0 }
   }
   const now = totals('current')
   const { bounceRate: _ignored, ...prevTotals } = totals('previous')
@@ -514,6 +527,7 @@ export async function fetchGA4Visitors(
       }
     }),
     dailySessions,
+    members: memberPages?.length ? { ...memberRow('current'), previous: memberRow('previous') } : null,
     fourWeeksEarlier: weeksOk ? {
       start: weeks.startDate, end: weeks.endDate,
       sessions: weeksVal(1),
@@ -603,4 +617,76 @@ export async function fetchGA4EventsByChannel(
     channel: x.dimensionValues?.[0]?.value ?? 'Unknown',
     count: parseInt(x.metricValues?.[0]?.value ?? '0'),
   })).filter((x) => x.count > 0)
+}
+
+// ─── What people clicked ─────────────────────────────────────────────────────
+
+/** Events sent by the PGM click-tracking and enquiry tags in Google Tag Manager. */
+export const CLICK_EVENTS: Record<string, string> = {
+  click_phone: 'Phone calls (tapped the number)',
+  click_email: 'Emails (tapped the address)',
+  click_directions: 'Directions',
+  enquiry_submit: 'Enquiry forms sent',
+}
+
+/** What each outside website is, when people click through to it. */
+const LINK_KINDS: [RegExp, string][] = [
+  [/brsgolf\.com/i, 'Book a tee time (BRS)'],
+  [/howdidido|clubv1|intelligentgolf/i, 'Members’ booking'],
+  [/toptracer/i, 'Toptracer app'],
+  [/facebook|instagram|tiktok|youtube|x\.com|twitter|linkedin/i, 'Social media pages'],
+  [/google\.[a-z.]+\/maps|maps\.app\.goo|maps\.google|goo\.gl\/maps|waze/i, 'Directions'],
+  [/opentable|resdiary|designmynight|tablein/i, 'Table booking'],
+]
+
+export interface ClickType { label: string; count: number }
+
+/**
+ * Clicks broken down into what they were: tee-time bookings, phone calls,
+ * emails, directions, enquiry forms, the club's own counted events, and
+ * other websites people clicked through to.
+ */
+export async function fetchGA4ClickTypes(
+  propertyId: string,
+  encryptedServiceAccountJson: string,
+  clubEvents: string,
+  days: number | DateRange,
+  tracking?: TrackingDates
+): Promise<ClickType[]> {
+  const client = getClient(encryptedServiceAccountJson)
+  const r = toRange(days)
+  const window = clip(r.start, r.end, tracking?.websiteFrom)
+  if (!window) return []
+  const property = `properties/${propertyId}`
+  const own = clubEvents.split(',').map((n) => n.trim()).filter((n) => n && n !== 'click')
+  const names = Array.from(new Set([...Object.keys(CLICK_EVENTS), ...own]))
+
+  const [[named], [outbound]] = await Promise.all([
+    client.runReport({
+      property, dateRanges: [window], dimensions: [{ name: 'eventName' }], metrics: [{ name: 'eventCount' }],
+      dimensionFilter: { filter: { fieldName: 'eventName', inListFilter: { values: names } } },
+    }),
+    // Google Analytics records clicks through to other websites by itself ("click", with the site's address)
+    client.runReport({
+      property, dateRanges: [window], dimensions: [{ name: 'linkDomain' }], metrics: [{ name: 'eventCount' }],
+      dimensionFilter: { filter: { fieldName: 'eventName', stringFilter: { value: 'click', matchType: 'EXACT' as const } } },
+      orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }], limit: 50,
+    }),
+  ])
+
+  const totals = new Map<string, number>()
+  const add = (label: string, n: number) => { if (n > 0) totals.set(label, (totals.get(label) ?? 0) + n) }
+  const humanise = (e: string) => e.replace(/[_-]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
+
+  for (const row of named.rows ?? []) {
+    const name = row.dimensionValues?.[0]?.value ?? ''
+    add(CLICK_EVENTS[name] ?? humanise(name), parseInt(row.metricValues?.[0]?.value ?? '0'))
+  }
+  for (const row of outbound.rows ?? []) {
+    const domain = row.dimensionValues?.[0]?.value ?? ''
+    if (!domain || domain === '(not set)') continue
+    const kind = LINK_KINDS.find(([re]) => re.test(domain))?.[1] ?? 'Other websites'
+    add(kind, parseInt(row.metricValues?.[0]?.value ?? '0'))
+  }
+  return Array.from(totals, ([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count)
 }

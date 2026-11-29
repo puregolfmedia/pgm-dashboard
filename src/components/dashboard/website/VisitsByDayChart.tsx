@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
 import { Change } from '@/components/dashboard/MetricCard'
 import { pctChange } from '@/lib/utils'
 import WidgetCard from './WidgetCard'
@@ -10,7 +10,18 @@ const nf = (n: number) => new Intl.NumberFormat('en-GB').format(Math.round(n))
 const dayLabel = (ymd: string) =>
   new Date(`${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
+/** Something the club or PGM did on a day: an email sent, an ad campaign started, or a note. */
+export interface ChartMarker { date: string; kind: 'email' | 'ad' | 'note'; text: string }
+
+const KINDS = {
+  email: { name: 'Email sent', colour: '#3F6E9E', letter: 'E' },
+  ad: { name: 'Ad campaign started', colour: '#7A5AA6', letter: 'A' },
+  note: { name: 'Note', colour: '#5F6B63', letter: 'N' },
+} as const
+
 interface Props {
+  /** Emails, ad campaigns and notes to mark on the chart */
+  markers?: ChartMarker[]
   daily: { date: string; sessions: number; previous: number; weeksAgo?: number | null }[]
   totals: { sessions: number; totalUsers: number; newUsers: number }
   /** The same dates 4 weeks earlier (same weekdays), shown when the comparison button is on */
@@ -32,8 +43,13 @@ const span = (a: string, b: string) => {
  * Website visits each day. A button adds the same weekdays 4 weeks earlier as a
  * dashed line (so weekends line up), and switches the totals' changes to match.
  */
-export default function VisitsByDayChart({ daily, totals, previous, weeksEarlier, className, trackingFrom }: Props) {
+export default function VisitsByDayChart({ daily, totals, previous, weeksEarlier, className, trackingFrom, markers = [] }: Props) {
   const [comparing, setComparing] = useState(false)
+  const [allMarkers, setAllMarkers] = useState(false)
+  // Markers on days the chart shows, earliest first; one line per day
+  const shown = new Set(daily.map((d) => d.date))
+  const visible = markers.filter((m) => shown.has(m.date.replace(/-/g, ''))).sort((a, b) => a.date.localeCompare(b.date))
+  const markerDays = Array.from(new Map(visible.map((m) => [m.date, m])).values())
   const data = daily.map((d) => ({ ...d, label: dayLabel(d.date) }))
   // Days that have a figure from 4 weeks earlier (none before tracking began)
   const matched = daily.filter((d) => d.weeksAgo != null)
@@ -108,10 +124,34 @@ export default function VisitsByDayChart({ daily, totals, previous, weeksEarlier
               <Line type="monotone" dataKey="weeksAgo" name="Same weekday, 4 weeks earlier" stroke="#B08A4A" strokeWidth={1.75}
                 strokeDasharray="5 4" dot={false} activeDot={{ r: 3, fill: '#B08A4A' }} isAnimationActive={false} />
             )}
+            {markerDays.map((m) => (
+              <ReferenceLine key={m.date} x={dayLabel(m.date.replace(/-/g, ''))} stroke={KINDS[m.kind].colour} strokeOpacity={0.55}
+                strokeDasharray="2 3" label={{ value: KINDS[m.kind].letter, position: 'insideTop', fill: KINDS[m.kind].colour, fontSize: 10, fontWeight: 700 }} />
+            ))}
             <Line type="monotone" dataKey="sessions" name="Visits" stroke="#084724" strokeWidth={2.25} dot={false}
               activeDot={{ r: 4, fill: '#084724', stroke: '#fff', strokeWidth: 2 }} />
           </LineChart>
         </ResponsiveContainer>
+      )}
+      {visible.length > 0 && (
+        <div className="mt-4 pt-4 border-t border-pgm-line">
+          <p className="text-xs font-medium text-pgm-ink mb-2">What happened</p>
+          <ul className="space-y-1.5">
+            {(allMarkers ? visible : visible.slice(0, 5)).map((m, i) => (
+              <li key={`${m.date}-${i}`} className="text-xs text-gray-600 flex gap-2 items-baseline">
+                <span className="w-4 h-4 shrink-0 rounded text-[10px] font-bold text-white flex items-center justify-center translate-y-[3px]"
+                  style={{ background: KINDS[m.kind].colour }} aria-label={KINDS[m.kind].name}>{KINDS[m.kind].letter}</span>
+                <span className="text-gray-400 tabular-nums shrink-0 w-12">{dayLabel(m.date.replace(/-/g, ''))}</span>
+                <span className="min-w-0">{m.text}</span>
+              </li>
+            ))}
+          </ul>
+          {visible.length > 5 && (
+            <button type="button" onClick={() => setAllMarkers((a) => !a)} className="text-xs font-medium text-pgm-green hover:underline mt-2">
+              {allMarkers ? 'Show fewer' : `Show all ${visible.length}`}
+            </button>
+          )}
+        </div>
       )}
     </WidgetCard>
   )

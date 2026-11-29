@@ -1,0 +1,41 @@
+<!--
+  PGM dashboard: click tracking (Google Tag Manager → Custom HTML tag)
+
+  Tells Google Analytics when someone taps the club's phone number, email
+  address or a directions link, so the dashboard's "What people clicked" card
+  can show them. (Clicks to other websites, such as BRS tee booking, are
+  already recorded by Google Analytics itself, so they aren't repeated here.)
+
+  It pushes these events to the data layer:
+    click_phone, click_email, click_directions
+  A GA4 Event tag (set up alongside this one) sends them, and the enquiry
+  tag's enquiry_submit, to Google Analytics.
+
+  Fire on "All Pages". Written in ES5 because GTM refuses newer JavaScript.
+-->
+<script>
+(function () {
+  var MAPS = /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|maps\.google\.|goo\.gl\/maps|maps\.apple\.com|waze\.com/i;
+
+  document.addEventListener('click', function (event) {
+    try {
+      var link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+      if (!link) return;
+      var href = link.getAttribute('href') || '';
+      var kind = /^tel:/i.test(href) ? 'click_phone'
+        : /^mailto:/i.test(href) ? 'click_email'
+        : MAPS.test(href) ? 'click_directions'
+        : null;
+      if (!kind) return;
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        event: kind,
+        link_text: (link.textContent || '').trim().slice(0, 100),
+        page_path: window.location.pathname
+      });
+    } catch (e) {
+      // Never get in the way of the link working
+    }
+  }, true);
+})();
+</script>
