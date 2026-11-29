@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { rangeQuery, monthPreset, compareLabel } from '@/lib/dateRange'
+import { rangeQuery, compareLabel } from '@/lib/dateRange'
 
 export interface RangeValue {
   days: number
@@ -28,7 +28,8 @@ export function useDateRange(initial: RangeValue = DEFAULT) {
   useEffect(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null')
-      if (saved && typeof saved.days === 'number') setRange(saved.preset ? monthRange(saved.preset) : saved)
+      // Older saved choices may hold month buttons or comparisons that no longer exist
+      if (saved && typeof saved.days === 'number') setRange(saved.preset ? DEFAULT : { ...saved, compare: 'previous' })
     } catch { /* storage unavailable — use the default */ }
   }, [])
   const update = (r: RangeValue) => {
@@ -44,16 +45,6 @@ export function compareText(r: RangeValue) {
     : r.compare === 'weekday' ? 'vs 4 weeks earlier (same weekdays)' : `vs prior ${r.days} days`
 }
 
-/**
- * This month so far against the same weekdays last month (4 weeks earlier, so
- * weekends line up), or all of last month against the whole month before.
- */
-function monthRange(preset: 'this-month' | 'last-month'): RangeValue {
-  const { from, to } = monthPreset(preset === 'this-month' ? 'this' : 'last')
-  return { days: daysInclusive(from, to), from, to, compare: preset === 'this-month' ? 'weekday' : 'month', preset }
-}
-
-const monthLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })
 
 const daysInclusive = (from: string, to: string) =>
   Math.round((new Date(`${to}T12:00:00Z`).getTime() - new Date(`${from}T12:00:00Z`).getTime()) / 86_400_000) + 1
@@ -65,9 +56,6 @@ interface FilterBarProps {
 
 export default function FilterBar({ value, onChange }: FilterBarProps) {
   const isCustom = !!(value.from && value.to) && !value.preset
-  // On the 1st there are no full days of this month yet
-  const thisMonthReady = new Date().getUTCDate() > 1
-  const last = monthPreset('last')
   const [showCustom, setShowCustom] = useState(isCustom)
   const [from, setFrom] = useState(value.from ?? '')
   const [to, setTo] = useState(value.to ?? '')
@@ -103,21 +91,6 @@ export default function FilterBar({ value, onChange }: FilterBarProps) {
           Custom<span className="hidden sm:inline"> dates</span>
         </button>
       </div>
-      {/* Month on month in one tap */}
-      <div role="group" aria-label="Months" className="inline-flex items-center bg-white border border-gray-200 rounded-lg p-0.5">
-        {thisMonthReady && (
-          <button className={btn(value.preset === 'this-month')} aria-pressed={value.preset === 'this-month'}
-            title="This month so far, against the same weekdays last month (4 weeks earlier), so weekends line up"
-            onClick={() => { setShowCustom(false); onChange(monthRange('this-month')) }}>
-            This month
-          </button>
-        )}
-        <button className={btn(value.preset === 'last-month')} aria-pressed={value.preset === 'last-month'}
-          title={`All of ${monthLabel(last.from)}, against the month before`}
-          onClick={() => { setShowCustom(false); onChange(monthRange('last-month')) }}>
-          Last month
-        </button>
-      </div>
       {showCustom && (
         <span className="flex items-center gap-1.5 bg-white border border-gray-200 rounded-lg px-2 py-1">
           <input type="date" aria-label="From" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)}
@@ -129,14 +102,6 @@ export default function FilterBar({ value, onChange }: FilterBarProps) {
             className="text-xs font-medium text-pgm-green hover:underline disabled:text-gray-300 disabled:no-underline ml-1">Apply</button>
         </span>
       )}
-      <select aria-label="Compare with" value={value.compare}
-        onChange={(e) => onChange({ ...value, preset: undefined, compare: e.target.value as RangeValue['compare'] })}
-        className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 text-gray-500 bg-white">
-        <option value="previous">Compare with the period before</option>
-        <option value="weekday">Compare with 4 weeks earlier (same weekdays)</option>
-        <option value="month">Compare with a month earlier</option>
-        <option value="year">Compare with last year</option>
-      </select>
     </div>
   )
 }
