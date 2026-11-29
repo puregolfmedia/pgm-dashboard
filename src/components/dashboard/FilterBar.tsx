@@ -7,7 +7,7 @@ export interface RangeValue {
   days: number
   from?: string
   to?: string
-  compare: 'previous' | 'year' | 'month'
+  compare: 'previous' | 'year' | 'month' | 'weekday'
   /** A month button, so its dates move on as the days pass */
   preset?: 'this-month' | 'last-month'
 }
@@ -40,13 +40,17 @@ export function useDateRange(initial: RangeValue = DEFAULT) {
 
 export function compareText(r: RangeValue) {
   if (r.from && r.to) return compareLabel(r.compare, r.from, r.to, true, r.days)
-  return r.compare === 'year' ? 'vs same dates last year' : r.compare === 'month' ? 'vs a month earlier' : `vs prior ${r.days} days`
+  return r.compare === 'year' ? 'vs same dates last year' : r.compare === 'month' ? 'vs a month earlier'
+    : r.compare === 'weekday' ? 'vs 4 weeks earlier (same weekdays)' : `vs prior ${r.days} days`
 }
 
-/** This month so far, or last month, compared with the month before. */
+/**
+ * This month so far against the same weekdays last month (4 weeks earlier, so
+ * weekends line up), or all of last month against the whole month before.
+ */
 function monthRange(preset: 'this-month' | 'last-month'): RangeValue {
   const { from, to } = monthPreset(preset === 'this-month' ? 'this' : 'last')
-  return { days: daysInclusive(from, to), from, to, compare: 'month', preset }
+  return { days: daysInclusive(from, to), from, to, compare: preset === 'this-month' ? 'weekday' : 'month', preset }
 }
 
 const monthLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })
@@ -91,7 +95,7 @@ export default function FilterBar({ value, onChange }: FilterBarProps) {
         {DATE_OPTIONS.map((opt) => (
           <button key={opt.value} className={btn(!isCustom && value.days === opt.value)}
             aria-pressed={!isCustom && value.days === opt.value}
-            onClick={() => { setShowCustom(false); onChange({ days: opt.value, compare: value.compare === 'month' ? 'previous' : value.compare }) }}>
+            onClick={() => { setShowCustom(false); onChange({ days: opt.value, compare: value.compare === 'month' || value.compare === 'weekday' ? 'previous' : value.compare }) }}>
             <span className="hidden sm:inline">Last </span>{opt.label.replace('Last ', '')}
           </button>
         ))}
@@ -103,7 +107,7 @@ export default function FilterBar({ value, onChange }: FilterBarProps) {
       <div role="group" aria-label="Months" className="inline-flex items-center bg-white border border-gray-200 rounded-lg p-0.5">
         {thisMonthReady && (
           <button className={btn(value.preset === 'this-month')} aria-pressed={value.preset === 'this-month'}
-            title="This month so far, against the same days last month"
+            title="This month so far, against the same weekdays last month (4 weeks earlier), so weekends line up"
             onClick={() => { setShowCustom(false); onChange(monthRange('this-month')) }}>
             This month
           </button>
@@ -129,6 +133,7 @@ export default function FilterBar({ value, onChange }: FilterBarProps) {
         onChange={(e) => onChange({ ...value, preset: undefined, compare: e.target.value as RangeValue['compare'] })}
         className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 text-gray-500 bg-white">
         <option value="previous">Compare with the period before</option>
+        <option value="weekday">Compare with 4 weeks earlier (same weekdays)</option>
         <option value="month">Compare with a month earlier</option>
         <option value="year">Compare with last year</option>
       </select>
