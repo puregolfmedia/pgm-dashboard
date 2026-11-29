@@ -9,7 +9,7 @@ export interface DateRange {
   prevEnd: string
   days: number
   custom: boolean
-  compare: 'previous' | 'year' | 'month'
+  compare: 'previous' | 'year' | 'month' | 'weekday'
   /** Stable text for cache keys */
   key: string
   /** e.g. "vs prior 30 days" or "vs same dates last year" */
@@ -41,13 +41,20 @@ export function monthPreset(which: 'this' | 'last'): { from: string; to: string 
   return { from: `${lastOfPrev.slice(0, 8)}01`, to: lastOfPrev }
 }
 
+/** "4–31 October", or "27 September – 24 October" across two months */
+const shortSpan = (a: string, b: string) => {
+  const d = (s: string) => parse(s).getUTCDate()
+  if (a === b) return `${d(a)} ${monthName(a)}`
+  return a.slice(0, 7) === b.slice(0, 7) ? `${d(a)}–${d(b)} ${monthName(b)}` : `${d(a)} ${monthName(a)} – ${d(b)} ${monthName(b)}`
+}
+
 const daysBetween = (a: string, b: string) => Math.round((parse(b).getTime() - parse(a).getTime()) / 86_400_000)
 
 export function buildRange(opts: { days?: number; from?: string | null; to?: string | null; compare?: string | null }): DateRange {
   // Ranges stop at yesterday: today is only part-way through, and its
   // half-finished figures would make every chart dip at the end.
   const lastDay = addDays(fmt(new Date()), -1)
-  const compare: DateRange['compare'] = opts.compare === 'year' ? 'year' : opts.compare === 'month' ? 'month' : 'previous'
+  const compare: DateRange['compare'] = opts.compare === 'year' ? 'year' : opts.compare === 'month' ? 'month' : opts.compare === 'weekday' ? 'weekday' : 'previous'
 
   let start: string, end: string, custom = false
   if (opts.from && opts.to && ISO.test(opts.from) && ISO.test(opts.to) && opts.from <= opts.to) {
@@ -64,8 +71,9 @@ export function buildRange(opts: { days?: number; from?: string | null; to?: str
   const days = daysBetween(start, end) + 1
   // Month on month: the same dates a month earlier; a whole month compares with the whole month before
   const wholeMonth = start.slice(8) === '01' && isLastOfMonth(end) && start.slice(0, 7) === end.slice(0, 7)
-  const prevStart = compare === 'year' ? addYears(start, -1) : compare === 'month' ? addMonthsClamped(start, -1) : addDays(start, -(days))
-  const prevEnd = compare === 'year' ? addYears(end, -1)
+  // Same weekdays: exactly 4 weeks earlier, so Saturdays line up with Saturdays
+  const prevStart = compare === 'weekday' ? addDays(start, -28) : compare === 'year' ? addYears(start, -1) : compare === 'month' ? addMonthsClamped(start, -1) : addDays(start, -(days))
+  const prevEnd = compare === 'weekday' ? addDays(end, -28) : compare === 'year' ? addYears(end, -1)
     : compare === 'month' ? (wholeMonth ? addDays(start, -1) : addMonthsClamped(end, -1))
     : addDays(start, -1)
 
@@ -78,6 +86,7 @@ export function buildRange(opts: { days?: number; from?: string | null; to?: str
 
 export function compareLabel(compare: DateRange['compare'], start: string, end: string, custom: boolean, days: number) {
   if (compare === 'year') return 'vs same dates last year'
+  if (compare === 'weekday') return `vs ${shortSpan(addDays(start, -28), addDays(end, -28))} (same weekdays)`
   if (compare === 'month') {
     const prev = addMonthsClamped(start, -1)
     const whole = start.slice(8) === '01' && isLastOfMonth(end) && start.slice(0, 7) === end.slice(0, 7)
@@ -103,8 +112,8 @@ export function toRange(daysOrRange: number | DateRange): DateRange {
 }
 
 /** Query-string fragment for the browser to send, e.g. "days=30" or "from=…&to=…&compare=year". */
-export function rangeQuery(r: { days: number; from?: string; to?: string; compare?: 'previous' | 'year' | 'month' }) {
+export function rangeQuery(r: { days: number; from?: string; to?: string; compare?: 'previous' | 'year' | 'month' | 'weekday' }) {
   const parts = r.from && r.to ? [`from=${r.from}`, `to=${r.to}`] : [`days=${r.days}`]
-  if (r.compare === 'year' || r.compare === 'month') parts.push(`compare=${r.compare}`)
+  if (r.compare && r.compare !== 'previous') parts.push(`compare=${r.compare}`)
   return parts.join('&')
 }
