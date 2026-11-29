@@ -361,8 +361,12 @@ export interface GA4VisitorMetrics extends VisitorTotals {
   /** One row per day of the chosen dates; `previous` is the matching day of the comparison period,
    *  `weeksAgo` the same weekday 4 weeks earlier (null before tracking began) */
   dailySessions: { date: string; sessions: number; previous: number; weeksAgo?: number | null }[]
-  /** The same dates 4 weeks earlier, so weekends line up; null when tracking hadn't started */
-  fourWeeksEarlier?: { start: string; end: string; sessions: number; totalUsers: number; newUsers: number } | null
+  /**
+   * The same dates 4 weeks earlier, so weekends line up. When tracking started
+   * part-way through, only the days with figures are covered (`partial`), and
+   * people counts are left out because they can't be split by day.
+   */
+  fourWeeksEarlier?: { start: string; end: string; sessions: number; totalUsers: number | null; newUsers: number | null; partial: boolean } | null
 }
 
 export async function fetchGA4Visitors(
@@ -384,8 +388,10 @@ export async function fetchGA4Visitors(
   const bookingWindow = clip(r.start, r.end, bookingsFromDate(tracking))
   // The same dates 4 weeks earlier (same weekdays), for the chart's comparison button
   const shift = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 28); return d.toISOString().slice(0, 10) }
-  const weeks = { startDate: shift(r.start), endDate: shift(r.end) }
-  const weeksOk = !tracking?.websiteFrom || weeks.startDate >= tracking.websiteFrom
+  const from = tracking?.websiteFrom
+  const weeks = { startDate: from && shift(r.start) < from ? from : shift(r.start), endDate: shift(r.end) }
+  const weeksFull = !from || shift(r.start) >= from
+  const weeksOk = weeks.startDate <= weeks.endDate
   const none = Promise.resolve([{ rows: [] as any[] }] as const)
 
   const [[summary], [devices], [channels], [channelBookings], [dailyNow], [dailyPrev], [newVsReturning], [weeksSummary], [weeksDaily]] = await Promise.all([
@@ -484,7 +490,8 @@ export async function fetchGA4Visitors(
     const weeksDay = new Date(day); weeksDay.setUTCDate(weeksDay.getUTCDate() - 28)
     dailySessions.push({
       date: ymd(day), sessions: nowByDay.get(ymd(day)) ?? 0, previous: prevByDay.get(ymd(prevDay)) ?? 0,
-      weeksAgo: weeksOk ? weeksByDay.get(ymd(weeksDay)) ?? 0 : null,
+      // No figure for days before tracking began
+      weeksAgo: weeksOk && (!from || weeksDay.toISOString().slice(0, 10) >= from) ? weeksByDay.get(ymd(weeksDay)) ?? 0 : null,
     })
     day.setUTCDate(day.getUTCDate() + 1)
     prevDay.setUTCDate(prevDay.getUTCDate() + 1)
@@ -509,7 +516,10 @@ export async function fetchGA4Visitors(
     dailySessions,
     fourWeeksEarlier: weeksOk ? {
       start: weeks.startDate, end: weeks.endDate,
-      sessions: weeksVal(1), totalUsers: weeksVal(0), newUsers: Math.min(weeksVal(2), weeksVal(0)),
+      sessions: weeksVal(1),
+      totalUsers: weeksFull ? weeksVal(0) : null,
+      newUsers: weeksFull ? Math.min(weeksVal(2), weeksVal(0)) : null,
+      partial: !weeksFull,
     } : null,
   }
 }
