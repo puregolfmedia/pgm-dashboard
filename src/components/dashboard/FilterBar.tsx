@@ -1,13 +1,15 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { rangeQuery } from '@/lib/dateRange'
+import { rangeQuery, monthPreset, compareLabel } from '@/lib/dateRange'
 
 export interface RangeValue {
   days: number
   from?: string
   to?: string
-  compare: 'previous' | 'year'
+  compare: 'previous' | 'year' | 'month'
+  /** A month button, so its dates move on as the days pass */
+  preset?: 'this-month' | 'last-month'
 }
 
 const DATE_OPTIONS = [
@@ -26,7 +28,7 @@ export function useDateRange(initial: RangeValue = DEFAULT) {
   useEffect(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null')
-      if (saved && typeof saved.days === 'number') setRange(saved)
+      if (saved && typeof saved.days === 'number') setRange(saved.preset ? monthRange(saved.preset) : saved)
     } catch { /* storage unavailable — use the default */ }
   }, [])
   const update = (r: RangeValue) => {
@@ -37,9 +39,17 @@ export function useDateRange(initial: RangeValue = DEFAULT) {
 }
 
 export function compareText(r: RangeValue) {
-  if (r.compare === 'year') return 'vs same dates last year'
-  return r.from && r.to ? 'vs the period before' : `vs prior ${r.days} days`
+  if (r.from && r.to) return compareLabel(r.compare, r.from, r.to, true, r.days)
+  return r.compare === 'year' ? 'vs same dates last year' : r.compare === 'month' ? 'vs a month earlier' : `vs prior ${r.days} days`
 }
+
+/** This month so far, or last month, compared with the month before. */
+function monthRange(preset: 'this-month' | 'last-month'): RangeValue {
+  const { from, to } = monthPreset(preset === 'this-month' ? 'this' : 'last')
+  return { days: daysInclusive(from, to), from, to, compare: 'month', preset }
+}
+
+const monthLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })
 
 const daysInclusive = (from: string, to: string) =>
   Math.round((new Date(`${to}T12:00:00Z`).getTime() - new Date(`${from}T12:00:00Z`).getTime()) / 86_400_000) + 1
@@ -50,7 +60,10 @@ interface FilterBarProps {
 }
 
 export default function FilterBar({ value, onChange }: FilterBarProps) {
-  const isCustom = !!(value.from && value.to)
+  const isCustom = !!(value.from && value.to) && !value.preset
+  // On the 1st there are no full days of this month yet
+  const thisMonthReady = new Date().getUTCDate() > 1
+  const last = monthPreset('last')
   const [showCustom, setShowCustom] = useState(isCustom)
   const [from, setFrom] = useState(value.from ?? '')
   const [to, setTo] = useState(value.to ?? '')
@@ -58,8 +71,8 @@ export default function FilterBar({ value, onChange }: FilterBarProps) {
   useEffect(() => {
     setFrom(value.from ?? '')
     setTo(value.to ?? '')
-    if (value.from && value.to) setShowCustom(true)
-  }, [value.from, value.to])
+    setShowCustom(!!(value.from && value.to) && !value.preset)
+  }, [value.from, value.to, value.preset])
   // The last full day; today is still in progress
   const today = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
   // One joined row of options (a segmented control), so it fits a phone screen on one line
@@ -69,6 +82,7 @@ export default function FilterBar({ value, onChange }: FilterBarProps) {
   const applyCustom = () => {
     if (!from || !to || from > to) return
     onChange({ days: daysInclusive(from, to), from, to, compare: value.compare })
+    setShowCustom(false)
   }
 
   return (
@@ -77,12 +91,27 @@ export default function FilterBar({ value, onChange }: FilterBarProps) {
         {DATE_OPTIONS.map((opt) => (
           <button key={opt.value} className={btn(!isCustom && value.days === opt.value)}
             aria-pressed={!isCustom && value.days === opt.value}
-            onClick={() => { setShowCustom(false); onChange({ days: opt.value, compare: value.compare }) }}>
+            onClick={() => { setShowCustom(false); onChange({ days: opt.value, compare: value.compare === 'month' ? 'previous' : value.compare }) }}>
             <span className="hidden sm:inline">Last </span>{opt.label.replace('Last ', '')}
           </button>
         ))}
         <button className={btn(isCustom || showCustom)} onClick={() => setShowCustom((s) => !s)} aria-expanded={showCustom}>
           Custom<span className="hidden sm:inline"> dates</span>
+        </button>
+      </div>
+      {/* Month on month in one tap */}
+      <div role="group" aria-label="Months" className="inline-flex items-center bg-white border border-gray-200 rounded-lg p-0.5">
+        {thisMonthReady && (
+          <button className={btn(value.preset === 'this-month')} aria-pressed={value.preset === 'this-month'}
+            title="This month so far, against the same days last month"
+            onClick={() => { setShowCustom(false); onChange(monthRange('this-month')) }}>
+            This month
+          </button>
+        )}
+        <button className={btn(value.preset === 'last-month')} aria-pressed={value.preset === 'last-month'}
+          title={`All of ${monthLabel(last.from)}, against the month before`}
+          onClick={() => { setShowCustom(false); onChange(monthRange('last-month')) }}>
+          Last month
         </button>
       </div>
       {showCustom && (
@@ -97,9 +126,10 @@ export default function FilterBar({ value, onChange }: FilterBarProps) {
         </span>
       )}
       <select aria-label="Compare with" value={value.compare}
-        onChange={(e) => onChange({ ...value, compare: e.target.value as RangeValue['compare'] })}
+        onChange={(e) => onChange({ ...value, preset: undefined, compare: e.target.value as RangeValue['compare'] })}
         className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 text-gray-500 bg-white">
         <option value="previous">Compare with the period before</option>
+        <option value="month">Compare with a month earlier</option>
         <option value="year">Compare with last year</option>
       </select>
     </div>

@@ -9,7 +9,7 @@ export interface DateRange {
   prevEnd: string
   days: number
   custom: boolean
-  compare: 'previous' | 'year'
+  compare: 'previous' | 'year' | 'month'
   /** Stable text for cache keys */
   key: string
   /** e.g. "vs prior 30 days" or "vs same dates last year" */
@@ -21,13 +21,33 @@ const fmt = (d: Date) => d.toISOString().slice(0, 10)
 const parse = (s: string) => new Date(`${s}T12:00:00Z`)
 const addDays = (s: string, n: number) => { const d = parse(s); d.setUTCDate(d.getUTCDate() + n); return fmt(d) }
 const addYears = (s: string, n: number) => { const d = parse(s); d.setUTCFullYear(d.getUTCFullYear() + n); return fmt(d) }
+/** The same day a month earlier, or that month's last day if it's shorter (31 Oct → 30 Sep). */
+const addMonthsClamped = (s: string, n: number) => {
+  const d = parse(s)
+  const day = d.getUTCDate()
+  d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n)
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0, 12)).getUTCDate()
+  d.setUTCDate(Math.min(day, last))
+  return fmt(d)
+}
+const isLastOfMonth = (s: string) => addDays(s, 1).slice(8) === '01'
+const monthName = (s: string) => parse(s).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })
+
+/** The calendar month before (or this month so far) as from–to dates, ending no later than yesterday. */
+export function monthPreset(which: 'this' | 'last'): { from: string; to: string } {
+  const yesterday = addDays(fmt(new Date()), -1)
+  if (which === 'this') return { from: `${yesterday.slice(0, 8)}01`, to: yesterday }
+  const lastOfPrev = addDays(`${fmt(new Date()).slice(0, 8)}01`, -1)
+  return { from: `${lastOfPrev.slice(0, 8)}01`, to: lastOfPrev }
+}
+
 const daysBetween = (a: string, b: string) => Math.round((parse(b).getTime() - parse(a).getTime()) / 86_400_000)
 
 export function buildRange(opts: { days?: number; from?: string | null; to?: string | null; compare?: string | null }): DateRange {
   // Ranges stop at yesterday: today is only part-way through, and its
   // half-finished figures would make every chart dip at the end.
   const lastDay = addDays(fmt(new Date()), -1)
-  const compare: DateRange['compare'] = opts.compare === 'year' ? 'year' : 'previous'
+  const compare: DateRange['compare'] = opts.compare === 'year' ? 'year' : opts.compare === 'month' ? 'month' : 'previous'
 
   let start: string, end: string, custom = false
   if (opts.from && opts.to && ISO.test(opts.from) && ISO.test(opts.to) && opts.from <= opts.to) {
@@ -42,14 +62,29 @@ export function buildRange(opts: { days?: number; from?: string | null; to?: str
   }
 
   const days = daysBetween(start, end) + 1
-  const prevStart = compare === 'year' ? addYears(start, -1) : addDays(start, -(days))
-  const prevEnd = compare === 'year' ? addYears(end, -1) : addDays(start, -1)
+  // Month on month: the same dates a month earlier; a whole month compares with the whole month before
+  const wholeMonth = start.slice(8) === '01' && isLastOfMonth(end) && start.slice(0, 7) === end.slice(0, 7)
+  const prevStart = compare === 'year' ? addYears(start, -1) : compare === 'month' ? addMonthsClamped(start, -1) : addDays(start, -(days))
+  const prevEnd = compare === 'year' ? addYears(end, -1)
+    : compare === 'month' ? (wholeMonth ? addDays(start, -1) : addMonthsClamped(end, -1))
+    : addDays(start, -1)
 
   return {
     start, end, prevStart, prevEnd, days, custom, compare,
     key: `${start}_${end}_${compare}`,
-    compareLabel: compare === 'year' ? 'vs same dates last year' : custom ? 'vs the period before' : `vs prior ${days} days`,
+    compareLabel: compareLabel(compare, start, end, custom, days),
   }
+}
+
+export function compareLabel(compare: DateRange['compare'], start: string, end: string, custom: boolean, days: number) {
+  if (compare === 'year') return 'vs same dates last year'
+  if (compare === 'month') {
+    const prev = addMonthsClamped(start, -1)
+    const whole = start.slice(8) === '01' && isLastOfMonth(end) && start.slice(0, 7) === end.slice(0, 7)
+    return whole ? `vs ${monthName(prev)}` : start.slice(8) === '01' && start.slice(0, 7) === end.slice(0, 7)
+      ? `vs the same days of ${monthName(prev)}` : 'vs a month earlier'
+  }
+  return custom ? 'vs the period before' : `vs prior ${days} days`
 }
 
 /** Read ?days= or ?from=&to=, plus ?compare=year, from a request. */
@@ -68,8 +103,8 @@ export function toRange(daysOrRange: number | DateRange): DateRange {
 }
 
 /** Query-string fragment for the browser to send, e.g. "days=30" or "from=…&to=…&compare=year". */
-export function rangeQuery(r: { days: number; from?: string; to?: string; compare?: 'previous' | 'year' }) {
+export function rangeQuery(r: { days: number; from?: string; to?: string; compare?: 'previous' | 'year' | 'month' }) {
   const parts = r.from && r.to ? [`from=${r.from}`, `to=${r.to}`] : [`days=${r.days}`]
-  if (r.compare === 'year') parts.push('compare=year')
+  if (r.compare === 'year' || r.compare === 'month') parts.push(`compare=${r.compare}`)
   return parts.join('&')
 }

@@ -111,16 +111,15 @@ export async function fetchMailchimpMetrics(
     const report = reports[i].status === 'fulfilled' ? (reports[i] as PromiseFulfilledResult<any>).value.data : null
 
     const sent = report?.emails_sent ?? c.emails_sent ?? 0
-    // Apple Mail "opens" every email automatically (Mail Privacy Protection),
-    // which inflates opens. Use Mailchimp's figures with those excluded — the
-    // same open rate Mailchimp shows in its own reports — when available.
-    const opened = report?.opens?.proxy_excluded_unique_opens ?? report?.opens?.unique_opens ?? 0
+    // The same open figures Mailchimp shows on the campaign's report page, so
+    // the club sees matching numbers in both places
+    const opened = report?.opens?.unique_opens ?? 0
     const clicked = report?.clicks?.unique_subscriber_clicks ?? report?.clicks?.unique_clicks ?? 0
     const bounced = (report?.bounces?.hard_bounces ?? 0) + (report?.bounces?.soft_bounces ?? 0)
     const unsubscribed = report?.unsubscribed ?? 0
 
     // Mailchimp reports open_rate/click_rate as fractions (0–1) already net of hard bounces
-    const rate = report?.opens?.proxy_excluded_open_rate ?? report?.opens?.open_rate
+    const rate = report?.opens?.open_rate
     const openRate = rate != null
       ? Math.round(rate * 1000) / 10
       : sent > 0 ? Math.round((opened / sent) * 1000) / 10 : 0
@@ -147,17 +146,25 @@ export async function fetchMailchimpMetrics(
     }
   })
 
-  const totalSent = summaries.reduce((s, c) => s + c.sent, 0)
-  const avg = (fn: (c: EmailCampaignSummary) => number) =>
-    summaries.length > 0 ? Math.round(summaries.reduce((s, c) => s + fn(c), 0) / summaries.length * 10) / 10 : 0
+  return { ...overallRates(summaries), campaigns: summaries }
+}
 
+/**
+ * Overall rates across several emails, weighted by how many each went to (a
+ * test send to 20 people mustn't count as much as a send to 1,500). Opens and
+ * clicks are out of the emails delivered, as Mailchimp works them out.
+ */
+export function overallRates(list: EmailCampaignSummary[]) {
+  const sum = (f: (c: EmailCampaignSummary) => number) => list.reduce((s, c) => s + f(c), 0)
+  const sent = sum((c) => c.sent)
+  const delivered = sum((c) => Math.max(c.sent - c.bounced, 0))
+  const r = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 1000) / 10 : 0)
   return {
-    totalSent,
-    avgOpenRate: avg((c) => c.openRate),
-    avgClickRate: avg((c) => c.clickRate),
-    avgBounceRate: avg((c) => c.sent > 0 ? (c.bounced / c.sent) * 100 : 0),
-    avgUnsubscribeRate: avg((c) => c.sent > 0 ? (c.unsubscribed / c.sent) * 100 : 0),
-    campaigns: summaries,
+    totalSent: sent,
+    avgOpenRate: r(sum((c) => c.opened), delivered),
+    avgClickRate: r(sum((c) => c.clicked), delivered),
+    avgBounceRate: r(sum((c) => c.bounced), sent),
+    avgUnsubscribeRate: r(sum((c) => c.unsubscribed), sent),
   }
 }
 
@@ -194,7 +201,7 @@ export function buildABTest(v: any, parentReport: any, children: any[]): ABTest 
     let openRate: number | null = null
     let clickRate: number | null = null
     if (child) {
-      openRate = pct(child.opens?.proxy_excluded_open_rate ?? child.opens?.open_rate)
+      openRate = pct(child.opens?.open_rate)
       clickRate = pct(child.clicks?.click_rate)
     } else if (abSplit && combos.length === 2 && recipients) {
       // Older two-way tests report counts per version instead
