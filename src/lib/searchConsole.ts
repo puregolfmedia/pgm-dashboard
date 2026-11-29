@@ -30,6 +30,8 @@ export interface SearchMover {
 }
 
 export interface SearchConsoleData {
+  /** Searches containing the club's name, now and in the period before */
+  brand?: { terms: string[]; current: SearchTotals; previous: SearchTotals }
   current: SearchTotals
   previous: SearchTotals
   topQueries: SearchRow[]
@@ -45,6 +47,14 @@ export interface SearchConsoleData {
 // name are left out: they rank at the top already, so they say nothing new.
 const MIN_SHOWN = 3
 const MAX_MOVERS = 6
+
+/** The words that mean someone searched for the club by name: set in admin, or taken from the website address. */
+export function brandWords(siteUrl: string, configured?: string | null): string[] {
+  const set = configured?.split(',').map((w) => w.trim().toLowerCase()).filter(Boolean)
+  if (set?.length) return set
+  const stem = brandStem(siteUrl)
+  return stem ? [stem] : []
+}
 
 function brandStem(siteUrl: string): string | null {
   const host = siteUrl.replace(/^sc-domain:/, '').replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '')
@@ -88,7 +98,9 @@ export async function fetchSearchConsole(
   encryptedServiceAccountJson: string,
   days: number | DateRange = 30,
   /** Golf or clubhouse view: only results for pages whose address contains one of these words */
-  pageWords?: string[] | null
+  pageWords?: string[] | null,
+  /** Words that mean a search for the club by name */
+  brand: string[] = []
 ): Promise<SearchConsoleData> {
   const creds = JSON.parse(decrypt(encryptedServiceAccountJson))
   const client = new JWT({ email: creds.client_email, key: creds.private_key, scopes: [SCOPE] })
@@ -123,6 +135,14 @@ export async function fetchSearchConsole(
     query(client, siteUrl, { ...prevRange, ...scope, dimensions: ['query'], rowLimit: 1000 }),
   ])
 
+  // Searches for the club by name: a guide to how many people already know of it
+  const brandFilter = brand.length
+    ? { dimensionFilterGroups: [{ filters: [{ dimension: 'query', operator: 'includingRegex', expression: `(?i)(${brand.map(escape).join('|')})` }] }] }
+    : null
+  const [brandNow, brandBefore] = brandFilter
+    ? await Promise.all([query(client, siteUrl, { ...range, ...brandFilter }), query(client, siteUrl, { ...prevRange, ...brandFilter })])
+    : [null, null]
+
   const toRows = (rows: any[]): SearchRow[] =>
     rows.map((r) => ({ key: r.keys?.[0] ?? '', ...toTotals(r) }))
 
@@ -132,6 +152,7 @@ export async function fetchSearchConsole(
     topQueries: toRows(queries),
     topPages: toRows(pages),
     topMovers: topMovers(siteUrl, toRows(allQueries), toRows(prevQueries)),
+    ...(brandNow && { brand: { terms: brand, current: toTotals(brandNow[0]), previous: toTotals(brandBefore![0]) } }),
     startDate: range.startDate,
     endDate: range.endDate,
   }

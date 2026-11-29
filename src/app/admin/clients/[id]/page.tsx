@@ -26,6 +26,8 @@ export default function EditClientPage() {
     ga4MembershipEventName: 'membership_enquiry',
     metaAdAccountId: '',
     metaAccessToken: '',
+    metaPageId: '',
+    brandTerms: '',
     emailOctopusApiKey: '',
     mailchimpApiKey: '',
     mailchimpListId: '',
@@ -60,6 +62,8 @@ export default function EditClientPage() {
             ga4MembershipEventName: cfg.ga4MembershipEventName ?? 'membership_enquiry',
             metaAdAccountId: cfg.metaAdAccountId ?? '',
             metaAccessToken: '',
+            metaPageId: cfg.metaPageId ?? '',
+            brandTerms: cfg.brandTerms ?? '',
             emailOctopusApiKey: '',
             mailchimpApiKey: '',
             mailchimpListId: cfg.mailchimpListId ?? '',
@@ -253,6 +257,13 @@ export default function EditClientPage() {
                 value={form.metaAccessToken}
                 onChange={set('metaAccessToken')}
               />
+              <Input
+                label="Facebook Page ID (for organic Facebook & Instagram)"
+                hint="Optional. Leave empty and the club’s Page is found from the token. The token needs the Page and its Instagram account assigned, with pages_read_engagement, read_insights, instagram_basic and instagram_manage_insights."
+                placeholder="123456789012345"
+                value={form.metaPageId}
+                onChange={set('metaPageId')}
+              />
             </div>
           </div>
 
@@ -325,6 +336,15 @@ export default function EditClientPage() {
               value={form.searchConsoleSiteUrl}
               onChange={set('searchConsoleSiteUrl')}
             />
+            <div className="mt-4">
+              <Input
+                label="Club name in searches"
+                hint="Words that mean someone searched for the club by name, separated by commas, e.g. hennerton. Leave empty to use the website address."
+                placeholder="hennerton"
+                value={form.brandTerms}
+                onChange={set('brandTerms')}
+              />
+            </div>
           </div>
 
           <div className="border-t border-gray-100 pt-5">

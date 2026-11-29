@@ -41,7 +41,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 
   const body = await request.json()
   const { ga4PropertyId, ga4ServiceAccountJson, ga4BookingEventName, ga4MembershipEventName,
-          metaAdAccountId, metaAccessToken, emailOctopusApiKey,
+          metaAdAccountId, metaAccessToken, metaPageId, brandTerms, emailOctopusApiKey,
           mailchimpApiKey, mailchimpListId, searchConsoleSiteUrl, bookingGoalLabel, membershipGoalLabel, ga4GolfEventNames, golfPageWords, clubhousePageWords, logoUrl, brandColor, reportingStartDate, ga4TrackingStartDate, ga4BookingStartDate, newPassword, passwordResetRequired } = body
 
   // Handle password reset
@@ -97,6 +97,8 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   if (ga4ServiceAccountJson) configData.ga4ServiceAccountJson = encrypt(ga4ServiceAccountJson)
   if (metaAdAccountId !== undefined) configData.metaAdAccountId = metaAdAccountId || null
   if (metaAccessToken) configData.metaAccessToken = encrypt(metaAccessToken)
+  if (metaPageId !== undefined) configData.metaPageId = String(metaPageId).replace(/\D/g, '') || null
+  if (brandTerms !== undefined) configData.brandTerms = String(brandTerms).trim().slice(0, 200) || null
   if (emailOctopusApiKey) configData.emailOctopusApiKey = encrypt(emailOctopusApiKey)
   if (mailchimpListId !== undefined) configData.mailchimpListId = mailchimpListId || null
   if (mailchimpApiKey) configData.mailchimpApiKey = encrypt(mailchimpApiKey)

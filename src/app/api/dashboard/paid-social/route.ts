@@ -32,7 +32,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ data, lastUpdated: new Date().toISOString(), error: null })
   }
 
-  const cacheKey = makeCacheKey(requestedClientId, 'paid-social', range.key)
+  const cacheKey = makeCacheKey(requestedClientId, 'paid-social-v2', range.key)
   const cached = await cacheGet<any>(cacheKey)
   if (cached) return NextResponse.json({ data: scopeToArea(cached.data, area, config), lastUpdated: cached.fetchedAt, error: null })
 
@@ -56,6 +56,9 @@ export async function GET(request: Request) {
         cpc: { value: formatCurrency(overview.current.cpc), change: pctChange(overview.current.cpc, overview.previous.cpc) },
         roas: { value: overview.current.roas ? `${overview.current.roas.toFixed(1)}x` : '—', change: pctChange(overview.current.roas ?? 0, overview.previous.roas ?? 0) },
       },
+      // Raw figures for reach, frequency, leads and video, with the period before for comparison
+      current: overview.current,
+      previous: overview.previous,
       campaigns,
     }
 

@@ -295,6 +295,12 @@ model DataSourceConfig {
   // Meta
   metaAdAccountId          String?
   metaAccessToken          String?
+  // Organic Facebook / Instagram: the club's Facebook Page (its linked Instagram
+  // account is found from it). Left empty, the page is found from the token.
+  metaPageId               String?
+  // Words that mean someone searched for the club by name (comma-separated),
+  // e.g. "hennerton". Left empty, worked out from the website address.
+  brandTerms               String?
 
   // Email Octopus
   emailOctopusApiKey       String?
