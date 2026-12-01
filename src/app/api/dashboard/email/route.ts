@@ -31,7 +31,7 @@ export async function GET(request: Request) {
   const demo = await demoResponse(requestedClientId, 'email', days, areaFromParams(url.searchParams))
   if (demo) return demo
 
-  const cacheKey = makeCacheKey(requestedClientId, 'email-v4', `${range.key}:${areaFromParams(url.searchParams)}`)
+  const cacheKey = makeCacheKey(requestedClientId, 'email-v5', `${range.key}:${areaFromParams(url.searchParams)}`)
   const cached = await cacheGet<any>(cacheKey)
   if (cached) return NextResponse.json({ data: cached.data, lastUpdated: cached.fetchedAt, error: null })
 

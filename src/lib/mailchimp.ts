@@ -13,6 +13,8 @@ export interface EmailCampaignSummary {
   unsubscribed: number
   openRate: number
   clickRate: number
+  /** Mailchimp's report couldn't be loaded, so the figures are unknown (not zero) */
+  reportMissing?: boolean
   /** Present when the email was a Mailchimp A/B test */
   abTest?: ABTest
 }
@@ -80,7 +82,7 @@ export async function fetchMailchimpMetrics(
       sort_field: 'send_time',
       sort_dir: 'DESC',
       count: 50,
-      fields: 'campaigns.id,campaigns.type,campaigns.settings.subject_line,campaigns.settings.title,campaigns.send_time,campaigns.emails_sent,campaigns.variate_settings',
+      fields: 'campaigns.id,campaigns.type,campaigns.settings.subject_line,campaigns.settings.title,campaigns.send_time,campaigns.emails_sent,campaigns.variate_settings,campaigns.report_summary',
     },
   })
 
@@ -97,29 +99,29 @@ export async function fetchMailchimpMetrics(
 
   // Fetch the per-campaign report for detailed open/click/bounce/unsubscribe stats
   // (up to 50, which covers months of sends)
-  const reports = await Promise.allSettled(
-    campaigns.slice(0, 50).map((c: any) => axios.get(`${base}/reports/${c.id}`, { auth }))
-  )
+  // Mailchimp allows only 10 requests at once per account, so these go a few
+  // at a time, and one that's refused for being busy is tried again
+  const list = campaigns.slice(0, 50)
+  const reports = await inBatches(list, (c: any) => getWithRetry(`${base}/reports/${c.id}`, auth))
   // A/B tests: each version's own results live in the test's child reports
-  const subReports = await Promise.allSettled(
-    campaigns.slice(0, 50).map((c: any) => c.type === 'variate'
-      ? axios.get(`${base}/reports/${c.id}/sub-reports`, { auth })
-      : Promise.resolve(null))
-  )
+  const subReports = await inBatches(list, (c: any) => c.type === 'variate'
+    ? getWithRetry(`${base}/reports/${c.id}/sub-reports`, auth)
+    : Promise.resolve(null))
 
-  const summaries: EmailCampaignSummary[] = campaigns.slice(0, 50).map((c: any, i) => {
-    const report = reports[i].status === 'fulfilled' ? (reports[i] as PromiseFulfilledResult<any>).value.data : null
+  const summaries: EmailCampaignSummary[] = list.map((c: any, i) => {
+    const report = reports[i].status === 'fulfilled' ? (reports[i] as PromiseFulfilledResult<any>).value?.data ?? null : null
+    if (!report) console.error('[mailchimp] report not loaded', c.id, (reports[i] as PromiseRejectedResult).reason?.response?.status)
 
     const sent = report?.emails_sent ?? c.emails_sent ?? 0
-    // The same open figures Mailchimp shows on the campaign's report page, so
-    // the club sees matching numbers in both places
-    const opened = report?.opens?.unique_opens ?? 0
+    // Opens with Apple Mail's automatic opens (and similar bot opens) left out,
+    // as Mailchimp's reports show them with "Bot filtered data" on
+    const opened = report?.opens?.proxy_excluded_unique_opens ?? report?.opens?.unique_opens ?? 0
     const clicked = report?.clicks?.unique_subscriber_clicks ?? report?.clicks?.unique_clicks ?? 0
     const bounced = (report?.bounces?.hard_bounces ?? 0) + (report?.bounces?.soft_bounces ?? 0)
     const unsubscribed = report?.unsubscribed ?? 0
 
-    // Mailchimp reports open_rate/click_rate as fractions (0–1) already net of hard bounces
-    const rate = report?.opens?.open_rate
+    // Mailchimp reports open_rate/click_rate as fractions (0–1) already net of bounces
+    const rate = report?.opens?.proxy_excluded_open_rate ?? report?.opens?.open_rate
     const openRate = rate != null
       ? Math.round(rate * 1000) / 10
       : sent > 0 ? Math.round((opened / sent) * 1000) / 10 : 0
@@ -143,10 +145,12 @@ export async function fetchMailchimpMetrics(
       unsubscribed,
       openRate,
       clickRate,
+      ...(!report && { reportMissing: true }),
     }
   })
 
-  return { ...overallRates(summaries), campaigns: summaries }
+  // Emails whose report didn't load don't count towards the averages (rather than as 0%)
+  return { ...overallRates(summaries.filter((c) => !c.reportMissing)), campaigns: summaries }
 }
 
 /**
@@ -166,6 +170,28 @@ export function overallRates(list: EmailCampaignSummary[]) {
     avgBounceRate: r(sum((c) => c.bounced), sent),
     avgUnsubscribeRate: r(sum((c) => c.unsubscribed), sent),
   }
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** A Mailchimp request, tried up to 3 times if Mailchimp says it's busy (429) or has a server error. */
+async function getWithRetry(url: string, auth: { username: string; password: string }) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await axios.get(url, { auth })
+    } catch (err: any) {
+      const status = err?.response?.status
+      if (attempt >= 2 || !(status === 429 || status >= 500 || !status)) throw err
+      await wait(800 * (attempt + 1))
+    }
+  }
+}
+
+/** Run a request for each item, four at a time, keeping the results in order. */
+async function inBatches<T, R>(items: T[], f: (item: T) => Promise<R>, size = 4): Promise<PromiseSettledResult<R>[]> {
+  const out: PromiseSettledResult<R>[] = []
+  for (let i = 0; i < items.length; i += size) out.push(...await Promise.allSettled(items.slice(i, i + size).map(f)))
+  return out
 }
 
 const pct = (fraction: number | null | undefined) => (fraction == null ? null : Math.round(fraction * 1000) / 10)
@@ -201,7 +227,7 @@ export function buildABTest(v: any, parentReport: any, children: any[]): ABTest 
     let openRate: number | null = null
     let clickRate: number | null = null
     if (child) {
-      openRate = pct(child.opens?.open_rate)
+      openRate = pct(child.opens?.proxy_excluded_open_rate ?? child.opens?.open_rate)
       clickRate = pct(child.clicks?.click_rate)
     } else if (abSplit && combos.length === 2 && recipients) {
       // Older two-way tests report counts per version instead

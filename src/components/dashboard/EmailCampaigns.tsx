@@ -28,7 +28,7 @@ export default function EmailCampaigns({ data, loading, error }: { data: any; lo
         <MetricCard label="Emails sent" help="How many email campaigns went out." loading={loading}
           value={data ? String(campaigns.length) : '—'} change={0} />
         <MetricCard label="Average open rate" loading={loading} change={0}
-          help="Of the people each email reached, the % who opened it — the same figure Mailchimp shows. Automatic opens by Apple Mail are left out, so this is people who actually opened it."
+          help="Of the people each email reached, the % who opened it, matching Mailchimp’s reports with “Bot filtered data” on. Automatic opens by Apple Mail and email security scanners are left out, so this is people who actually opened it."
           value={data ? `${data.avgOpenRate}%` : '—'} />
         <MetricCard label="Average click rate" loading={loading} change={0}
           help="Of the people each email reached, the % who clicked a link in it — the best sign an email got people to act. Around 2–3% is typical."
@@ -80,12 +80,16 @@ export default function EmailCampaigns({ data, loading, error }: { data: any; lo
                       </td>
                       <td className="px-5 py-3 text-right tabular-nums text-gray-600 align-top">{nf(c.sent)}</td>
                       <td className="px-5 py-3 text-right tabular-nums align-top">
-                        <span className="font-semibold text-pgm-ink">{c.openRate.toFixed(1)}%</span>
-                        <span className="block text-xs text-gray-400">{nf(c.opened)} people</span>
+                        {c.reportMissing ? <span className="text-gray-400" title="Mailchimp’s report for this email didn’t load. It’ll be tried again shortly.">—</span> : <>
+                          <span className="font-semibold text-pgm-ink">{c.openRate.toFixed(1)}%</span>
+                          <span className="block text-xs text-gray-400">{nf(c.opened)} people</span>
+                        </>}
                       </td>
                       <td className="px-5 py-3 text-right tabular-nums align-top">
-                        <span className="font-semibold text-pgm-ink">{c.clickRate.toFixed(1)}%</span>
-                        <span className="block text-xs text-gray-400">{nf(c.clicked)} people</span>
+                        {c.reportMissing ? <span className="text-gray-400">—</span> : <>
+                          <span className="font-semibold text-pgm-ink">{c.clickRate.toFixed(1)}%</span>
+                          <span className="block text-xs text-gray-400">{nf(c.clicked)} people</span>
+                        </>}
                       </td>
                     </tr>
                     {c.abTest && expanded && (
