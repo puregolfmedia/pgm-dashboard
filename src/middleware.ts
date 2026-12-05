@@ -6,6 +6,17 @@ const { auth } = NextAuth(authConfig)
 
 export default auth((req) => {
   const { nextUrl } = req
+
+  // Once the dashboard has its own address (CANONICAL_HOST, e.g. dashboard.puregolfmedia.com),
+  // visits to any other address of it (the old vercel.app one) move there. API calls are left
+  // alone, so website forms and scheduled jobs still pointed at the old address keep working.
+  const canonical = process.env.CANONICAL_HOST
+  const host = req.headers.get('host')
+  if (canonical && host && host !== canonical && !host.startsWith('localhost')
+      && !nextUrl.pathname.startsWith('/api/') && process.env.VERCEL_ENV === 'production') {
+    return NextResponse.redirect(`https://${canonical}${nextUrl.pathname}${nextUrl.search}`, 308)
+  }
+
   const session = req.auth
   const isLoggedIn = !!session?.user
   const role = (session?.user as any)?.role
