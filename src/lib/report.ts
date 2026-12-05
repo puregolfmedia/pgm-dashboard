@@ -112,7 +112,7 @@ export async function buildMonthlyReport(clientId: string, range: DateRange = la
     }
   }
 
-  const base = process.env.APP_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'https://pgm-dashboard-qw11.vercel.app')
+  const base = process.env.APP_URL || (process.env.CANONICAL_HOST ? `https://${process.env.CANONICAL_HOST}` : null) || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'https://pgm-dashboard-qw11.vercel.app')
   return {
     clubName: client.name,
     month: monthName(range.start, true),
