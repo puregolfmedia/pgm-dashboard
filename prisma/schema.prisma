@@ -84,7 +84,7 @@ enum EnquiryStatus {
 
 enum EnquiryType {
   MEMBERSHIP
-  GOLF
+  GOLF // no longer used (too vague); kept so the database value stays valid
   WEDDING
   SOCIETY
   DRIVING_RANGE

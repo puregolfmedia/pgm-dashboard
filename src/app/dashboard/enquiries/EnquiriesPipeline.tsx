@@ -21,7 +21,6 @@ const STAGES: { value: Status; label: string; dot: string }[] = [
 ]
 const TYPES: { value: Type; label: string }[] = [
   { value: 'MEMBERSHIP', label: 'Membership' },
-  { value: 'GOLF', label: 'Golf' },
   { value: 'WEDDING', label: 'Wedding' },
   { value: 'SOCIETY', label: 'Society' },
   { value: 'DRIVING_RANGE', label: 'Driving range' },
