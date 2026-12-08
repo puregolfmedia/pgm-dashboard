@@ -84,6 +84,7 @@ enum EnquiryStatus {
 
 enum EnquiryType {
   MEMBERSHIP
+  GOLF
   WEDDING
   SOCIETY
   DRIVING_RANGE
