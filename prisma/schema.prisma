@@ -88,6 +88,8 @@ enum EnquiryType {
   SOCIETY
   DRIVING_RANGE
   FUNCTION
+  LESSONS
+  WELLNESS
   GENERAL
 }
 

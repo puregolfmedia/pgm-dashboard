@@ -10,7 +10,7 @@ import Icon from '@/components/ui/Icon'
 
 type Status = 'NEW' | 'CONTACTED' | 'TOUR_BOOKED' | 'BOOKED' | 'LOST'
 type View = 'board' | 'list' | 'results'
-type Type = 'MEMBERSHIP' | 'WEDDING' | 'SOCIETY' | 'DRIVING_RANGE' | 'FUNCTION' | 'GENERAL'
+type Type = 'MEMBERSHIP' | 'WEDDING' | 'SOCIETY' | 'DRIVING_RANGE' | 'FUNCTION' | 'LESSONS' | 'WELLNESS' | 'GENERAL'
 
 const STAGES: { value: Status; label: string; dot: string }[] = [
   { value: 'NEW', label: 'New', dot: '#2F6FB5' },
@@ -25,6 +25,8 @@ const TYPES: { value: Type; label: string }[] = [
   { value: 'SOCIETY', label: 'Society' },
   { value: 'DRIVING_RANGE', label: 'Driving range' },
   { value: 'FUNCTION', label: 'Function / party' },
+  { value: 'LESSONS', label: 'Golf lessons' },
+  { value: 'WELLNESS', label: 'Health & wellness' },
   { value: 'GENERAL', label: 'General' },
 ]
 const SOURCES: Record<string, string> = {
