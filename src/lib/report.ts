@@ -40,6 +40,12 @@ async function safe<T>(label: string, f: () => Promise<T>): Promise<T | null> {
   try { return await f() } catch (err: any) { console.error(`[report] ${label}`, err?.details ?? err?.message ?? err); return null }
 }
 
+/** The dashboard's own address, for links in emails. */
+export function appUrl() {
+  return process.env.APP_URL || (process.env.CANONICAL_HOST ? `https://${process.env.CANONICAL_HOST}` : null)
+    || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'https://pgm-dashboard-qw11.vercel.app')
+}
+
 export async function buildMonthlyReport(clientId: string, range: DateRange = lastMonthRange()): Promise<MonthlyReport> {
   const client = await prisma.client.findUniqueOrThrow({ where: { id: clientId }, select: { name: true, dataConfig: true } })
   const config = client.dataConfig
@@ -112,7 +118,7 @@ export async function buildMonthlyReport(clientId: string, range: DateRange = la
     }
   }
 
-  const base = process.env.APP_URL || (process.env.CANONICAL_HOST ? `https://${process.env.CANONICAL_HOST}` : null) || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'https://pgm-dashboard-qw11.vercel.app')
+  const base = appUrl()
   return {
     clubName: client.name,
     month: monthName(range.start, true),
@@ -180,19 +186,32 @@ export function renderReport(r: MonthlyReport): { subject: string; html: string;
   return { subject, html, text }
 }
 
+/** Whether emails can be sent at all (Resend is set up in Vercel). */
+export const canSendEmail = () => !!(process.env.RESEND_API_KEY && process.env.REPORT_FROM_EMAIL)
+
 /**
  * Send through Resend (resend.com). Needs RESEND_API_KEY and REPORT_FROM_EMAIL
  * (e.g. "Pure Golf Media <reports@puregolfmedia.com>", on a domain verified in Resend).
+ * `fromName` swaps the display name (e.g. the club's name) while keeping that address;
+ * `replyTo` sends replies somewhere else, such as the club's own inbox.
  */
-export async function sendEmail(to: string[], email: { subject: string; html: string; text: string }) {
+export async function sendEmail(
+  to: string[],
+  email: { subject: string; html: string; text: string },
+  opts: { fromName?: string; replyTo?: string | null } = {},
+) {
   const key = process.env.RESEND_API_KEY
-  const from = process.env.REPORT_FROM_EMAIL
+  let from = process.env.REPORT_FROM_EMAIL
   if (!key || !from) throw new Error('Email sending isn’t set up yet: add RESEND_API_KEY and REPORT_FROM_EMAIL in Vercel → Settings → Environment Variables.')
+  if (opts.fromName) {
+    const address = from.match(/<([^>]+)>/)?.[1] ?? from.trim()
+    from = `"${opts.fromName.replace(/["<>\r\n]/g, '').slice(0, 80)}" <${address}>`
+  }
   // RESEND_API_URL is only for local testing against a stand-in server
   const res = await fetch(process.env.RESEND_API_URL || 'https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from, to, subject: email.subject, html: email.html, text: email.text, reply_to: process.env.REPORT_REPLY_TO || undefined }),
+    body: JSON.stringify({ from, to, subject: email.subject, html: email.html, text: email.text, reply_to: opts.replyTo || process.env.REPORT_REPLY_TO || undefined }),
   })
   if (!res.ok) throw new Error(`Resend refused the email (${res.status}): ${(await res.text()).slice(0, 300)}`)
 }

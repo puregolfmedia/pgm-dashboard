@@ -9,6 +9,7 @@ import Link from 'next/link'
 import ClientExtrasAdmin from './ClientExtrasAdmin'
 import ClubLogins from './ClubLogins'
 import MonthlyReport from './MonthlyReport'
+import EnquiryEmails from './EnquiryEmails'
 import ClientHealthBanner from '@/components/admin/ClientHealthBanner'
 
 export default function EditClientPage() {
@@ -407,6 +408,8 @@ export default function EditClientPage() {
         </form>
 
         <ClientExtrasAdmin clientId={id} intakeToken={client.intakeToken ?? null} />
+
+        <EnquiryEmails clientId={id} />
 
         <MonthlyReport clientId={id} />
 

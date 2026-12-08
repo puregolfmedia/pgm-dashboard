@@ -4,6 +4,7 @@ import { flatten, parseEnquiry } from '@/lib/intake'
 import { createEnquiry, parseType } from '@/lib/crm'
 import { piiReady } from '@/lib/pii'
 import { allowRequest, requesterKey } from '@/lib/rateLimit'
+import { sendEnquiryEmails } from '@/lib/enquiryEmails'
 
 // Public endpoint that website forms post enquiries to:
 //   POST /api/intake/<club's secret token>?category=Christmas%20party&type=FUNCTION
@@ -19,6 +20,8 @@ const CORS = {
   'Access-Control-Allow-Headers': 'Content-Type',
 }
 const MAX_BODY = 20_000
+// Room to send the confirmation and staff alert emails before replying
+export const maxDuration = 30
 
 export function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS })
@@ -70,21 +73,30 @@ export async function POST(request: Request, { params }: { params: { token: stri
   const query = new URL(request.url).searchParams
   const category = query.get('category')?.slice(0, 100) || parsed.category
   const ticked = (v?: string) => !!v && /^(1|true|yes|on|y)$/i.test(v.trim())
-  await createEnquiry({
+  const sourceDetail = fields.form_name || query.get('form') || category || pagePath(fields.page_url)
+  const utmSource = fields.utm_source || query.get('utm_source')
+  const utmMedium = fields.utm_medium || query.get('utm_medium')
+  const utmCampaign = fields.utm_campaign || query.get('utm_campaign')
+  const enquiry = await createEnquiry({
     clientId: client.id,
     name: parsed.name, email: parsed.email, phone: parsed.phone, message: parsed.message, eventDate: parsed.eventDate,
     category,
     type: parseType(query.get('type')?.toUpperCase()) ?? parseType(fields.enquiry_type?.toUpperCase()),
     source: 'website_form',
-    sourceDetail: fields.form_name || query.get('form') || category || pagePath(fields.page_url),
-    utmSource: fields.utm_source || query.get('utm_source'),
-    utmMedium: fields.utm_medium || query.get('utm_medium'),
-    utmCampaign: fields.utm_campaign || query.get('utm_campaign'),
+    sourceDetail, utmSource, utmMedium, utmCampaign,
     marketingConsent: ticked(fields.marketing_consent ?? fields.consent),
     consentWording: fields.consent_wording,
     // A website form can fire twice (double click, or the page re-sent after a failed check)
     dedupeMinutes: 10,
   })
+  // A repeat of the same enquiry gets no second confirmation or alert
+  if (enquiry.isNew) {
+    await sendEnquiryEmails({
+      id: enquiry.id, clientId: client.id, type: enquiry.type, receivedAt: enquiry.receivedAt,
+      name: parsed.name, email: parsed.email, phone: parsed.phone, message: parsed.message, eventDate: parsed.eventDate,
+      sourceDetail: enquiry.sourceDetail, page: pagePath(fields.page_url), utmSource, utmMedium, utmCampaign,
+    })
+  }
   return done()
 }
 

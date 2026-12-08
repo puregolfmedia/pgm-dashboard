@@ -43,6 +43,38 @@ function ago(d: string) {
   return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? `${days} days ago` : day(d)
 }
 
+/**
+ * How long a new enquiry has been waiting for a first reply. Only "New" enquiries
+ * wait: once someone's been contacted the clock stops. Green under a day, amber
+ * from 24 hours, red from 48 hours.
+ */
+const DAY_MS = 86_400_000
+function waiting(e: { status: Status; receivedAt: string; anonymised?: boolean }, now = Date.now()) {
+  if (e.status !== 'NEW' || e.anonymised) return null
+  const ms = Math.max(now - new Date(e.receivedAt).getTime(), 0)
+  const mins = Math.floor(ms / 60_000), hours = Math.floor(ms / 3_600_000)
+  const label = mins < 60 ? (mins < 2 ? 'Just now' : `${mins} min ago`) : hours < 72 ? `${hours} ${hours === 1 ? 'hour' : 'hours'} ago` : `${Math.floor(ms / DAY_MS)} days ago`
+  const tone = ms >= 2 * DAY_MS ? 'red' : ms >= DAY_MS ? 'amber' : 'green'
+  return { label, tone, overdue: tone === 'red' } as const
+}
+const WAIT_STYLE = {
+  green: 'bg-[#E6F2EA] text-[#1E7A45]',
+  amber: 'bg-[#FBF0D9] text-[#8A5A00]',
+  red: 'bg-[#FBE4E1] text-[#B42318]',
+} as const
+
+function WaitBadge({ e }: { e: { status: Status; receivedAt: string; anonymised?: boolean } }) {
+  const w = waiting(e)
+  if (!w) return null
+  return (
+    <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums ${WAIT_STYLE[w.tone]}`}
+      title={w.overdue ? 'Waiting over 48 hours for a reply' : w.tone === 'amber' ? 'Waiting over 24 hours for a reply' : 'Waiting for a reply'}>
+      <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+      {w.label}
+    </span>
+  )
+}
+
 export default function EnquiriesPipeline({ clientId, isAdmin }: { clientId: string | null; isAdmin: boolean }) {
   const [view, setView] = useState<View>('board')
   const [days, setDays] = useState(90)
@@ -55,6 +87,9 @@ export default function EnquiriesPipeline({ clientId, isAdmin }: { clientId: str
   const [loading, setLoading] = useState(true)
   const [openId, setOpenId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  // Re-draw every minute so the waiting times stay current
+  const [, setTick] = useState(0)
+  useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 60_000); return () => clearInterval(t) }, [])
 
   // Remember the chosen view on this device
   useEffect(() => { try { const v = localStorage.getItem('pgm-enquiries-view'); if (v === 'list' || v === 'board' || v === 'results') setView(v) } catch { /* ignore */ } }, [])
@@ -133,6 +168,19 @@ export default function EnquiriesPipeline({ clientId, isAdmin }: { clientId: str
         ))}
       </dl>
 
+      {/* New enquiries waiting too long for a reply */}
+      {!loading && (() => {
+        const overdue = all.filter((e) => waiting(e)?.overdue)
+        if (!overdue.length) return null
+        return (
+          <button type="button" onClick={() => { setStage('NEW'); chooseView('board') }}
+            className="w-full text-left flex items-center gap-3 rounded-xl border border-[#F4C7C1] bg-[#FDF1EF] px-4 py-3 text-sm text-[#B42318] hover:bg-[#FBE4E1]">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#D92D20] shrink-0" aria-hidden />
+            <span><strong className="font-semibold">{overdue.length === 1 ? '1 enquiry has' : `${overdue.length} enquiries have`} waited over 48 hours</strong> for a reply. Get in touch, then move {overdue.length === 1 ? 'it' : 'them'} to Contacted.</span>
+          </button>
+        )
+      })()}
+
       {/* Filters */}
       <div className="flex flex-wrap gap-2 items-center">
         <div className="relative flex-1 min-w-[180px] max-w-xs">
@@ -206,13 +254,20 @@ function Board({ rows, onOpen, onMove }: { rows: any[]; onOpen: (id: string) => 
               {cards.map((e) => (
                 <li key={e.id}>
                   <button type="button" draggable onDragStart={(ev) => ev.dataTransfer.setData('text/plain', e.id)} onClick={() => onOpen(e.id)}
-                    className="w-full text-left bg-white border border-pgm-line rounded-lg px-3 py-2.5 hover:border-pgm-green/50 hover:shadow-sm transition cursor-grab active:cursor-grabbing">
+                    className={`w-full text-left bg-white border rounded-lg px-3 py-2.5 hover:shadow-sm transition cursor-grab active:cursor-grabbing ${waiting(e)?.overdue ? 'border-[#F4C7C1] border-l-[3px] border-l-[#D92D20]' : 'border-pgm-line hover:border-pgm-green/50'}`}>
                     <span className="block text-sm font-medium text-pgm-ink truncate">{e.name || e.email || e.phone || (e.anonymised ? 'Details removed' : 'No name given')}</span>
                     <span className="flex items-center gap-2 mt-1.5 flex-wrap">
                       <TypeChip type={e.type} />
                       {e.status === 'BOOKED' && e.bookedValue ? <span className="text-[11px] font-semibold text-[#1E7A45]">{gbp(e.bookedValue)}</span> : null}
                     </span>
-                    <span className="block text-[11.5px] text-gray-400 mt-1.5">{ago(e.receivedAt)} · {SOURCES[e.source] ?? e.source}</span>
+                    {waiting(e) ? (
+                      <span className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                        <WaitBadge e={e} />
+                        <span className="text-[11.5px] text-gray-400">{SOURCES[e.source] ?? e.source}</span>
+                      </span>
+                    ) : (
+                      <span className="block text-[11.5px] text-gray-400 mt-1.5">{ago(e.receivedAt)} · {SOURCES[e.source] ?? e.source}</span>
+                    )}
                   </button>
                 </li>
               ))}
@@ -240,7 +295,10 @@ function List({ rows, onOpen }: { rows: any[]; onOpen: (id: string) => void }) {
             {rows.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">No enquiries match these filters</td></tr>}
             {rows.map((e) => (
               <tr key={e.id} onClick={() => onOpen(e.id)} className="border-t border-pgm-line/60 hover:bg-pgm-page cursor-pointer">
-                <td className="px-4 py-3 text-gray-500 whitespace-nowrap">{day(e.receivedAt)}</td>
+                <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
+                  <span className="block">{day(e.receivedAt)}</span>
+                  {waiting(e) && <span className="block mt-1"><WaitBadge e={e} /></span>}
+                </td>
                 <td className="px-4 py-3">
                   <button type="button" className="font-medium text-pgm-ink hover:text-pgm-green text-left" onClick={(ev) => { ev.stopPropagation(); onOpen(e.id) }}>
                     {e.name || (e.anonymised ? 'Details removed' : 'No name given')}
@@ -324,6 +382,7 @@ function Detail({ id, isAdmin, onClose, onChanged }: { id: string; isAdmin: bool
                   Received {new Date(e.receivedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} · {SOURCES[e.source] ?? e.source}
                   {e.sourceDetail ? ` (${e.sourceDetail})` : ''}
                 </p>
+                {waiting(e) && <p className="mt-2"><WaitBadge e={e} /></p>}
               </div>
               <button type="button" onClick={onClose} className="text-gray-400 hover:text-pgm-ink p-1" aria-label="Close">
                 <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
