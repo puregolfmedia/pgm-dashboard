@@ -117,7 +117,7 @@ export async function createEnquiry(input: NewEnquiry, actor: Actor = SYSTEM) {
       const recent = await tx.enquiry.findFirst({
         where: { contactId: contact.id, type, receivedAt: { gte: new Date(Date.now() - input.dedupeMinutes * 60_000) } },
       })
-      if (recent) return recent
+      if (recent) return Object.assign(recent, { isNew: false })
     }
     const enquiry = await tx.enquiry.create({
       data: {
@@ -142,7 +142,7 @@ export async function createEnquiry(input: NewEnquiry, actor: Actor = SYSTEM) {
         actorUserId: actor.id, actorName: actor.name, toValue: 'NEW', detail: input.source,
       },
     })
-    return enquiry
+    return Object.assign(enquiry, { isNew: true })
   })
 }
 
