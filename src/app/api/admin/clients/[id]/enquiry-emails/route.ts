@@ -7,7 +7,7 @@ import { renderAck, renderAlert } from '@/lib/enquiryEmails'
 // The club's enquiry emails: the confirmation to the enquirer and the alert to staff.
 // GET: settings (?preview=ack|alert shows the email). POST: save settings, or send a test ({ test, to }).
 
-const FIELDS = { ackEnabled: true, ackReplyTo: true, ackMessage: true, alertEmails: true, alertEventEmails: true } as const
+const FIELDS = { ackEnabled: true, ackReplyTo: true, ackFromEmail: true, ackMessage: true, alertEmails: true, alertEventEmails: true } as const
 
 const sample = (clientId: string) => ({
   id: 'sample', clientId, type: 'MEMBERSHIP' as const, receivedAt: new Date(),
@@ -29,7 +29,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
     return new NextResponse(email.html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
   }
   return NextResponse.json({
-    data: { ...(settings ?? { ackEnabled: false, ackReplyTo: null, ackMessage: null, alertEmails: null, alertEventEmails: null }), canSend: canSendEmail() },
+    data: { ...(settings ?? { ackEnabled: false, ackReplyTo: null, ackFromEmail: null, ackMessage: null, alertEmails: null, alertEventEmails: null }), canSend: canSendEmail() },
     error: null,
   })
 }
@@ -50,7 +50,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
         await sendEmail(to, { ...email, subject: `[Test] ${email.subject}` })
       } else {
         const email = renderAck(client.name, sample(params.id), settings?.ackMessage)
-        await sendEmail(to, { ...email, subject: `[Test] ${email.subject}` }, { fromName: client.name, replyTo: settings?.ackReplyTo })
+        await sendEmail(to, { ...email, subject: `[Test] ${email.subject}` }, { fromName: client.name, fromAddress: settings?.ackFromEmail, replyTo: settings?.ackReplyTo })
       }
       return NextResponse.json({ data: { sentTo: to }, error: null })
     } catch (err: any) {
@@ -69,6 +69,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
     data = {
       ...(typeof b.ackEnabled === 'boolean' && { ackEnabled: b.ackEnabled }),
       ...(typeof b.ackMessage === 'string' && { ackMessage: b.ackMessage.trim().slice(0, 1000) || null }),
+      ...(b.ackFromEmail !== undefined && { ackFromEmail: list(b.ackFromEmail, 'send-from address')?.split(', ')[0] ?? null }),
       ...(b.ackReplyTo !== undefined && { ackReplyTo: list(b.ackReplyTo, 'reply-to address')?.split(', ')[0] ?? null }),
       ...(b.alertEmails !== undefined && { alertEmails: list(b.alertEmails, 'alert addresses') }),
       ...(b.alertEventEmails !== undefined && { alertEventEmails: list(b.alertEventEmails, 'weddings and functions addresses') }),

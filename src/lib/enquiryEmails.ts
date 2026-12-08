@@ -50,6 +50,7 @@ export interface EnquiryForEmail {
 export interface EnquiryEmailSettings {
   ackEnabled: boolean
   ackReplyTo: string | null
+  ackFromEmail: string | null
   ackMessage: string | null
   alertEmails: string | null
   alertEventEmails: string | null
@@ -142,7 +143,7 @@ export async function sendEnquiryEmails(e: EnquiryForEmail): Promise<void> {
     const jobs: Promise<void>[] = []
 
     if (settings.ackEnabled && e.email && parseRecipients(e.email).length) {
-      jobs.push(withTimeout(sendEmail([e.email], renderAck(client.name, e, settings.ackMessage), { fromName: client.name, replyTo: settings.ackReplyTo }), 8000)
+      jobs.push(withTimeout(sendEmail([e.email], renderAck(client.name, e, settings.ackMessage), { fromName: client.name, fromAddress: settings.ackFromEmail, replyTo: settings.ackReplyTo }), 8000)
         .then(() => logEvent(prisma, { enquiryId: e.id, clientId: e.clientId }, SYSTEM, 'ack', null, null, 'Confirmation email sent to the enquirer'))
         .catch(async (err) => {
           console.error('[enquiry-emails] confirmation', err?.message ?? err)

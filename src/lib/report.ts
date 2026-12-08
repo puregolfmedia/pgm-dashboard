@@ -194,18 +194,20 @@ export const canSendEmail = () => !!(process.env.RESEND_API_KEY && process.env.R
  * (e.g. "Pure Golf Media <reports@puregolfmedia.com>", on a domain verified in Resend).
  * `fromName` swaps the display name (e.g. the club's name) while keeping that address;
  * `replyTo` sends replies somewhere else, such as the club's own inbox.
+ * `fromAddress` sends from another address altogether (its domain must be verified in Resend).
  */
 export async function sendEmail(
   to: string[],
   email: { subject: string; html: string; text: string },
-  opts: { fromName?: string; replyTo?: string | null } = {},
+  opts: { fromName?: string; replyTo?: string | null; fromAddress?: string | null } = {},
 ) {
   const key = process.env.RESEND_API_KEY
   let from = process.env.REPORT_FROM_EMAIL
   if (!key || !from) throw new Error('Email sending isn’t set up yet: add RESEND_API_KEY and REPORT_FROM_EMAIL in Vercel → Settings → Environment Variables.')
-  if (opts.fromName) {
-    const address = from.match(/<([^>]+)>/)?.[1] ?? from.trim()
-    from = `"${opts.fromName.replace(/["<>\r\n]/g, '').slice(0, 80)}" <${address}>`
+  if (opts.fromName || opts.fromAddress) {
+    const address = opts.fromAddress || (from.match(/<([^>]+)>/)?.[1] ?? from.trim())
+    const name = opts.fromName ?? from.match(/^"?([^"<]+?)"?\s*</)?.[1] ?? ''
+    from = name ? `"${name.replace(/["<>\r\n]/g, '').slice(0, 80)}" <${address}>` : address
   }
   // RESEND_API_URL is only for local testing against a stand-in server
   const res = await fetch(process.env.RESEND_API_URL || 'https://api.resend.com/emails', {
