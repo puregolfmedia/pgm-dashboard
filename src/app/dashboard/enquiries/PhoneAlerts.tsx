@@ -139,7 +139,9 @@ export default function PhoneAlerts({ clientId, isAdmin, onClose }: { clientId: 
         ) : !state ? (
           <p className="text-sm text-gray-400">Checking this device…</p>
         ) : !state.available ? (
-          <p className="text-sm text-amber-800 bg-amber-50 rounded-lg px-3 py-2">Phone notifications aren’t switched on for the dashboard yet. Pure Golf Media will let you know when they are.</p>
+          isAdmin ? <KeySetup /> : (
+            <p className="text-sm text-amber-800 bg-amber-50 rounded-lg px-3 py-2">Phone notifications aren’t switched on for the dashboard yet. Pure Golf Media will let you know when they are.</p>
+          )
         ) : (
           <>
             <p className={`text-sm font-medium ${state.subscribed ? 'text-pgm-green' : 'text-gray-500'}`}>
@@ -185,5 +187,48 @@ export default function PhoneAlerts({ clientId, isAdmin, onClose }: { clientId: 
         )}
       </div>
     </div>
+  )
+}
+
+/**
+ * Admin only, before notifications are switched on: make the pair of keys they need,
+ * here in the browser (nothing is sent anywhere), to paste into Vercel.
+ */
+function KeySetup() {
+  const [keys, setKeys] = useState<{ pub: string; priv: string } | null>(null)
+  const [copied, setCopied] = useState('')
+  async function generate() {
+    const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
+    const raw = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))
+    const pub = btoa(String.fromCharCode(...Array.from(raw))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    const jwk = await crypto.subtle.exportKey('jwk', pair.privateKey)
+    setKeys({ pub, priv: jwk.d! })
+  }
+  const copy = async (label: string, v: string) => { await navigator.clipboard.writeText(v); setCopied(label) }
+  const Row = ({ name, value }: { name: string; value: string }) => (
+    <div className="space-y-1">
+      <p className="text-xs font-medium text-gray-500">{name}</p>
+      <div className="flex gap-2 items-center">
+        <code className="flex-1 min-w-0 truncate text-xs bg-gray-50 border border-pgm-line rounded px-2 py-1.5">{value}</code>
+        <Button type="button" size="sm" variant="secondary" onClick={() => copy(name, value)}>{copied === name ? 'Copied' : 'Copy'}</Button>
+      </div>
+    </div>
+  )
+  return (
+    <section className="rounded-xl bg-[#F6F3EA] p-4 space-y-3 text-sm text-pgm-ink">
+      <h3 className="font-semibold">Switch on phone notifications</h3>
+      <p className="text-gray-600">The dashboard needs a pair of keys in Vercel. Make them here: they’re created in this browser and not saved anywhere.</p>
+      {!keys ? <Button type="button" onClick={generate}>Make the keys</Button> : (
+        <>
+          <Row name="VAPID_PUBLIC_KEY" value={keys.pub} />
+          <Row name="VAPID_PRIVATE_KEY" value={keys.priv} />
+          <ol className="list-decimal pl-5 space-y-1 text-gray-600 leading-relaxed">
+            <li>In Vercel → Settings → Environment Variables, add both, with these names. Make the private one a <strong>Secret</strong>.</li>
+            <li>Redeploy. Then open Phone alerts again.</li>
+          </ol>
+          <p className="text-xs text-gray-500">Don’t close this until both are saved in Vercel. Never send the private key to anyone.</p>
+        </>
+      )}
+    </section>
   )
 }
