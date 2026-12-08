@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState, FormEvent } from 'react'
+import PhoneAlerts from './PhoneAlerts'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import Icon from '@/components/ui/Icon'
@@ -89,6 +90,11 @@ export default function EnquiriesPipeline({ clientId, isAdmin }: { clientId: str
   const [loading, setLoading] = useState(true)
   const [openId, setOpenId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const [alerts, setAlerts] = useState(false)
+  // A tapped phone notification opens straight to its enquiry (?enquiry=<id>)
+  useEffect(() => {
+    try { const id = new URLSearchParams(window.location.search).get('enquiry'); if (id) setOpenId(id) } catch { /* ignore */ }
+  }, [])
   // Re-draw every minute so the waiting times stay current
   const [, setTick] = useState(0)
   useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 60_000); return () => clearInterval(t) }, [])
@@ -146,7 +152,7 @@ export default function EnquiriesPipeline({ clientId, isAdmin }: { clientId: str
             Every enquiry in one place. Move each one along as you follow it up, so it’s clear who needs a reply and which campaigns bring in members and bookings.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label="View" className="inline-flex p-0.5 bg-white border border-pgm-line rounded-lg">
             {(['board', 'list', 'results'] as const).map((v) => (
               <button key={v} type="button" onClick={() => chooseView(v)} aria-pressed={view === v}
@@ -155,7 +161,8 @@ export default function EnquiriesPipeline({ clientId, isAdmin }: { clientId: str
               </button>
             ))}
           </div>
-          <Button size="sm" onClick={() => setAdding(true)}>+ Add enquiry</Button>
+          <Button size="sm" variant="secondary" className="whitespace-nowrap" onClick={() => setAlerts(true)}>Phone alerts</Button>
+          <Button size="sm" className="whitespace-nowrap" onClick={() => setAdding(true)}>+ Add enquiry</Button>
         </div>
       </div>
 
@@ -213,6 +220,8 @@ export default function EnquiriesPipeline({ clientId, isAdmin }: { clientId: str
       ) : (
         <List rows={rows} onOpen={setOpenId} />
       )}
+
+      {alerts && <PhoneAlerts clientId={clientId} isAdmin={isAdmin} onClose={() => setAlerts(false)} />}
 
       {openId && (
         <Detail id={openId} isAdmin={isAdmin} onClose={() => setOpenId(null)} onChanged={load} />

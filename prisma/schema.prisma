@@ -27,6 +27,25 @@ enum Role {
   CLIENT
 }
 
+// A phone or computer that gets notifications for a club's new enquiries.
+// One per device and person; removed when the device stops accepting them.
+model PushSubscription {
+  id            String    @id @default(cuid())
+  userId        String
+  clientId      String
+  endpoint      String    @unique
+  p256dh        String
+  auth          String
+  // Comma-separated enquiry types to notify about; empty means all
+  types         String?
+  device        String?
+  createdAt     DateTime  @default(now())
+  lastSentAt    DateTime?
+
+  @@index([clientId])
+  @@index([userId])
+}
+
 model Client {
   id         String            @id @default(cuid())
   name       String

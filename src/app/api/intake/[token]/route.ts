@@ -5,6 +5,7 @@ import { createEnquiry, parseType, typeFromPage } from '@/lib/crm'
 import { piiReady } from '@/lib/pii'
 import { allowRequest, requesterKey } from '@/lib/rateLimit'
 import { sendEnquiryEmails } from '@/lib/enquiryEmails'
+import { sendEnquiryPush } from '@/lib/push'
 
 // Public endpoint that website forms post enquiries to:
 //   POST /api/intake/<club's secret token>?category=Christmas%20party&type=FUNCTION
@@ -97,11 +98,11 @@ export async function POST(request: Request, { params }: { params: { token: stri
   })
   // A repeat of the same enquiry gets no second confirmation or alert
   if (enquiry.isNew) {
-    await sendEnquiryEmails({
+    await Promise.all([sendEnquiryPush({ id: enquiry.id, clientId: client.id, type: enquiry.type, name: parsed.name, message: parsed.message }), sendEnquiryEmails({
       id: enquiry.id, clientId: client.id, type: enquiry.type, receivedAt: enquiry.receivedAt,
       name: parsed.name, email: parsed.email, phone: parsed.phone, message: parsed.message, eventDate: parsed.eventDate,
       sourceDetail: enquiry.sourceDetail, page: pagePath(fields.page_url), utmSource, utmMedium, utmCampaign,
-    })
+    })])
   }
   return done()
 }
