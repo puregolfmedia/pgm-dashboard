@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { flatten, parseEnquiry } from '@/lib/intake'
-import { createEnquiry, parseType } from '@/lib/crm'
+import { createEnquiry, parseType, typeFromPage } from '@/lib/crm'
 import { piiReady } from '@/lib/pii'
 import { allowRequest, requesterKey } from '@/lib/rateLimit'
 import { sendEnquiryEmails } from '@/lib/enquiryEmails'
@@ -71,7 +71,9 @@ export async function POST(request: Request, { params }: { params: { token: stri
   }
 
   const query = new URL(request.url).searchParams
-  const category = query.get('category')?.slice(0, 100) || parsed.category
+  // A bare type code from our own form tag (e.g. "GENERAL") isn't a category worth showing
+  const rawCategory = query.get('category')?.slice(0, 100) || parsed.category
+  const category = rawCategory && parseType(rawCategory.toUpperCase()) ? null : rawCategory
   const ticked = (v?: string) => !!v && /^(1|true|yes|on|y)$/i.test(v.trim())
   const sourceDetail = fields.form_name || query.get('form') || category || pagePath(fields.page_url)
   const utmSource = fields.utm_source || query.get('utm_source')
@@ -81,7 +83,11 @@ export async function POST(request: Request, { params }: { params: { token: stri
     clientId: client.id,
     name: parsed.name, email: parsed.email, phone: parsed.phone, message: parsed.message, eventDate: parsed.eventDate,
     category,
-    type: parseType(query.get('type')?.toUpperCase()) ?? parseType(fields.enquiry_type?.toUpperCase()),
+    // The page the form is on says most about what it's for (the golf tuition page is always
+    // golf lessons); otherwise the form's own label, unless that's just "general"; otherwise
+    // it's worked out from what the person wrote.
+    type: parseType(query.get('type')?.toUpperCase()) ?? typeFromPage(fields.page_url)
+      ?? (fields.enquiry_type?.toUpperCase() === 'GENERAL' ? null : parseType(fields.enquiry_type?.toUpperCase())),
     source: 'website_form',
     sourceDetail, utmSource, utmMedium, utmCampaign,
     marketingConsent: ticked(fields.marketing_consent ?? fields.consent),

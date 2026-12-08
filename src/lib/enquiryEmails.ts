@@ -15,10 +15,10 @@ const SYSTEM: Actor = { id: null, name: 'Automatic' }
 const EVENT_TYPES: EnquiryType[] = ['WEDDING', 'FUNCTION']
 
 const TYPE_NOUN: Record<EnquiryType, string> = {
-  MEMBERSHIP: 'membership', WEDDING: 'wedding', SOCIETY: 'society', DRIVING_RANGE: 'driving range', FUNCTION: 'event', GENERAL: '',
+  MEMBERSHIP: 'membership', WEDDING: 'wedding', SOCIETY: 'society', DRIVING_RANGE: 'driving range', FUNCTION: 'event', LESSONS: 'golf lessons', WELLNESS: 'health and wellness', GENERAL: '',
 }
 const TYPE_LABEL: Record<EnquiryType, string> = {
-  MEMBERSHIP: 'Membership', WEDDING: 'Wedding', SOCIETY: 'Society', DRIVING_RANGE: 'Driving range', FUNCTION: 'Function / party', GENERAL: 'General',
+  MEMBERSHIP: 'Membership', WEDDING: 'Wedding', SOCIETY: 'Society', DRIVING_RANGE: 'Driving range', FUNCTION: 'Function / party', LESSONS: 'Golf lessons', WELLNESS: 'Health & wellness', GENERAL: 'General',
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))

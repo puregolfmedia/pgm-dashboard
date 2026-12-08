@@ -10,6 +10,8 @@ export const ENQUIRY_TYPES: { value: EnquiryType; label: string }[] = [
   { value: 'SOCIETY', label: 'Society' },
   { value: 'DRIVING_RANGE', label: 'Driving range' },
   { value: 'FUNCTION', label: 'Function / party' },
+  { value: 'LESSONS', label: 'Golf lessons' },
+  { value: 'WELLNESS', label: 'Health & wellness' },
   { value: 'GENERAL', label: 'General' },
 ]
 
@@ -31,9 +33,27 @@ export function inferType(...texts: (string | null | undefined)[]): EnquiryType 
   if (/\bmember|membership|join(ing)? the club/.test(t)) return 'MEMBERSHIP'
   if (/wedding|civil ceremony|reception/.test(t)) return 'WEDDING'
   if (/societ/.test(t)) return 'SOCIETY'
+  if (/\blessons?\b|coaching|tuition|golf pro|\bpga\b|swing|performance studio|junior academy/.test(t)) return 'LESSONS'
+  if (/wellness|\bgym\b|\bspa\b|massage|fitness|pilates|yoga|treatment/.test(t)) return 'WELLNESS'
   if (/driving range|\brange\b|range balls/.test(t)) return 'DRIVING_RANGE'
   if (/christmas|festive|party|parties|function|private hire|celebration|birthday|wake|lunch|dinner|afternoon tea|event|venue|meeting/.test(t)) return 'FUNCTION'
   return 'GENERAL'
+}
+
+/**
+ * The kind of enquiry from the website page its form was on, when the page says
+ * plainly (e.g. /about-us/golf-tuition/ is always golf lessons). Null if it doesn't.
+ */
+export function typeFromPage(url?: string | null): EnquiryType | null {
+  let path = ''
+  try { path = new URL(url ?? '').pathname.toLowerCase() } catch { return null }
+  if (/join-club|membership/.test(path)) return 'MEMBERSHIP'
+  if (/wedding/.test(path)) return 'WEDDING'
+  if (/societ/.test(path)) return 'SOCIETY'
+  if (/golf-tuition|lesson|coaching|performance-studio|academy/.test(path)) return 'LESSONS'
+  if (/health-wellness|wellness|\bgym\b|\bspa\b/.test(path)) return 'WELLNESS'
+  if (/club-events|christmas|festive|function|part(y|ies)|private-hire|afternoon-tea|venue-hire/.test(path)) return 'FUNCTION'
+  return null
 }
 
 export function parseType(value: unknown): EnquiryType | null {
