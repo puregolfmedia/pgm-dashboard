@@ -10,7 +10,7 @@ import Input from '@/components/ui/Input'
  */
 export default function EnquiryEmails({ clientId }: { clientId: string }) {
   const [s, setS] = useState<any>(null)
-  const [f, setF] = useState({ ackReplyTo: '', ackMessage: '', alertEmails: '', alertEventEmails: '' })
+  const [f, setF] = useState({ ackFromEmail: '', ackReplyTo: '', ackMessage: '', alertEmails: '', alertEventEmails: '' })
   const [testTo, setTestTo] = useState('hello@puregolfmedia.com')
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
@@ -19,7 +19,7 @@ export default function EnquiryEmails({ clientId }: { clientId: string }) {
 
   const load = (d: any) => {
     setS(d)
-    setF({ ackReplyTo: d.ackReplyTo ?? '', ackMessage: d.ackMessage ?? '', alertEmails: d.alertEmails ?? '', alertEventEmails: d.alertEventEmails ?? '' })
+    setF({ ackFromEmail: d.ackFromEmail ?? '', ackReplyTo: d.ackReplyTo ?? '', ackMessage: d.ackMessage ?? '', alertEmails: d.alertEmails ?? '', alertEventEmails: d.alertEventEmails ?? '' })
   }
   useEffect(() => { fetch(url).then((r) => r.json()).then((r) => r.data && load(r.data)) }, [url])
 
@@ -61,7 +61,9 @@ export default function EnquiryEmails({ clientId }: { clientId: string }) {
           </Button>
         </div>
         <p className={`text-sm font-medium ${s.ackEnabled ? 'text-pgm-green' : 'text-gray-500'}`}>{s.ackEnabled ? '● On' : '○ Off'}</p>
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); post({ ackReplyTo: f.ackReplyTo, ackMessage: f.ackMessage }, '✓ Confirmation email saved') }}>
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); post({ ackFromEmail: f.ackFromEmail, ackReplyTo: f.ackReplyTo, ackMessage: f.ackMessage }, '✓ Confirmation email saved') }}>
+          <Input id="ackFromEmail" label="Send from" placeholder="enquiries@club.co.uk"
+            hint="The club’s own address. Its domain must be verified in Resend first; leave empty to send from Pure Golf Media’s address." value={f.ackFromEmail} onChange={set('ackFromEmail')} />
           <Input id="ackReplyTo" label="Replies go to" placeholder="info@club.co.uk"
             hint="The club’s inbox, so if they reply, the club gets it." value={f.ackReplyTo} onChange={set('ackReplyTo')} />
           <div>

@@ -213,6 +213,7 @@ model CrmSettings {
   // Confirmation email to the person who enquired through the website
   ackEnabled           Boolean  @default(false)
   ackReplyTo           String?  // the club's address, so replies reach the club
+  ackFromEmail         String?  // send from the club's own address, e.g. enquiries@club.co.uk (domain verified in Resend)
   ackMessage           String?  // optional extra paragraph, e.g. opening hours or a phone number
   // Staff alert emails for new website enquiries (comma-separated addresses).
   // Weddings and functions go to alertEventEmails when it's set, otherwise alertEmails.
