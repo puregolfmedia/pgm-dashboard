@@ -6,6 +6,7 @@ import type { EnquiryType, EnquiryStatus } from '@/generated/prisma/client'
 
 export const ENQUIRY_TYPES: { value: EnquiryType; label: string }[] = [
   { value: 'MEMBERSHIP', label: 'Membership' },
+  { value: 'GOLF', label: 'Golf' },
   { value: 'WEDDING', label: 'Wedding' },
   { value: 'SOCIETY', label: 'Society' },
   { value: 'DRIVING_RANGE', label: 'Driving range' },
@@ -35,7 +36,8 @@ export function inferType(...texts: (string | null | undefined)[]): EnquiryType 
   if (/societ/.test(t)) return 'SOCIETY'
   if (/\blessons?\b|coaching|tuition|golf pro|\bpga\b|swing|performance studio|junior academy/.test(t)) return 'LESSONS'
   if (/wellness|\bgym\b|\bspa\b|massage|fitness|pilates|yoga|treatment/.test(t)) return 'WELLNESS'
-  if (/driving range|\brange\b|range balls/.test(t)) return 'DRIVING_RANGE'
+  if (/driving range|\brange\b|range balls|toptracer/.test(t)) return 'DRIVING_RANGE'
+  if (/green fees?|tee times?|round of golf|a round\b|play the course|visitor|twilight|4[- ]?ball|fourball|golf day/.test(t)) return 'GOLF'
   if (/christmas|festive|party|parties|function|private hire|celebration|birthday|wake|lunch|dinner|afternoon tea|event|venue|meeting/.test(t)) return 'FUNCTION'
   return 'GENERAL'
 }
@@ -50,6 +52,7 @@ export function typeFromPage(url?: string | null): EnquiryType | null {
   if (/join-club|membership/.test(path)) return 'MEMBERSHIP'
   if (/wedding/.test(path)) return 'WEDDING'
   if (/societ/.test(path)) return 'SOCIETY'
+  if (/golf-course|green-fees|visitors|tee-times?|golf-days?/.test(path)) return 'GOLF'
   if (/golf-tuition|lesson|coaching|performance-studio|academy/.test(path)) return 'LESSONS'
   if (/health-wellness|wellness|\bgym\b|\bspa\b/.test(path)) return 'WELLNESS'
   if (/club-events|christmas|festive|function|part(y|ies)|private-hire|afternoon-tea|venue-hire/.test(path)) return 'FUNCTION'
