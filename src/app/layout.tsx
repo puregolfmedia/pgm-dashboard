@@ -7,9 +7,9 @@ import Providers from './providers'
 export const metadata: Metadata = {
   title: 'PGM Performance Dashboard',
   description: 'Pure Golf Media — Client Performance Dashboard',
-  // Installable on a phone's home screen as "Enquiries", with notifications for new enquiries
+  // Installable on a phone's home screen as "PGM", with notifications for new enquiries
   manifest: '/manifest.webmanifest',
-  appleWebApp: { capable: true, title: 'Enquiries', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'PGM', statusBarStyle: 'default' },
   icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
 }
 

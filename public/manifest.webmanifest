@@ -1,6 +1,6 @@
 {
-  "name": "PGM Enquiries",
-  "short_name": "Enquiries",
+  "name": "PGM",
+  "short_name": "PGM",
   "description": "Club enquiries from Pure Golf Media's dashboard",
   "id": "/dashboard/enquiries",
   "start_url": "/dashboard/enquiries",
