@@ -1,6 +1,7 @@
 import { prisma } from './prisma'
 import { appUrl, canSendEmail, parseRecipients, sendEmail } from './report'
 import { logEvent, type Actor } from './crm'
+import { whatsappLink } from './whatsapp'
 import type { EnquiryType } from '@/generated/prisma/client'
 
 // Emails that go out when a website enquiry arrives:
@@ -89,6 +90,8 @@ export function renderAlert(clubName: string, e: EnquiryForEmail) {
   const who = e.name?.trim() || e.email || e.phone || 'Someone'
   const label = TYPE_LABEL[e.type]
   const board = `${appUrl()}/dashboard/enquiries`
+  // One-tap WhatsApp reply from whoever opens the email (they're not known here, so "the team")
+  const wa = whatsappLink({ phone: e.phone, name: e.name, club: clubName, type: e.type })
   const when = e.receivedAt.toLocaleString('en-GB', { timeZone: 'Europe/London', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
   const found = [e.utmSource, e.utmMedium].filter(Boolean).join(' / ') + (e.utmCampaign ? ` (${e.utmCampaign})` : '')
   const rows: [string, string, string?][] = [
@@ -111,7 +114,7 @@ export function renderAlert(clubName: string, e: EnquiryForEmail) {
 ${rows.map(([k, v, href]) => `<tr><td style="${cell};color:#666;width:150px">${esc(k)}</td><td style="${cell}">${href ? `<a href="${esc(href)}" style="color:#084724">${esc(v)}</a>` : esc(v)}</td></tr>`).join('\n')}
 </table>
 ${e.message?.trim() ? `<p style="margin:0 0 6px;color:#666">Their message</p><p style="margin:0 0 20px;padding:12px 14px;background:#f6f6f4;border-radius:6px;white-space:pre-wrap">${esc(e.message.trim().slice(0, 3000))}</p>` : ''}
-<p style="margin:0 0 18px"><a href="${board}" style="display:inline-block;background:#084724;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">Open the enquiries board</a></p>
+<p style="margin:0 0 18px">${wa ? `<a href="${esc(wa)}" style="display:inline-block;background:#25D366;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold;margin:0 8px 8px 0">WhatsApp ${esc(firstName(e.name) || 'them')}</a>` : ''}<a href="${board}" style="display:inline-block;background:#084724;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold;margin:0 0 8px">Open the enquiries board</a></p>
 <p style="margin:0;font-size:12px;color:#888">Reply within 48 hours: after that the enquiry turns red on the board. When you’ve been in touch, move it to “Contacted”.</p>
 </td></tr></table>
 </body></html>`
@@ -119,6 +122,7 @@ ${e.message?.trim() ? `<p style="margin:0 0 6px;color:#666">Their message</p><p 
     `New ${label.toLowerCase()} enquiry for ${clubName}`, '',
     ...rows.map(([k, v]) => `${k}: ${v}`),
     ...(e.message?.trim() ? ['', 'Their message:', e.message.trim().slice(0, 3000)] : []),
+    ...(wa ? ['', `WhatsApp them: ${wa}`] : []),
     '', `Open the enquiries board: ${board}`,
     'Reply within 48 hours: after that the enquiry turns red on the board. When you’ve been in touch, move it to “Contacted”.',
   ].join('\n')
