@@ -10,11 +10,8 @@ const KINDS: { value: string; label: string }[] = [
   { value: 'MEMBERSHIP', label: 'Membership' },
   { value: 'LESSONS', label: 'Golf lessons' },
   { value: 'SOCIETY', label: 'Society' },
-  { value: 'DRIVING_RANGE', label: 'Driving range' },
-  { value: 'WEDDING', label: 'Wedding' },
   { value: 'FUNCTION', label: 'Function / party' },
   { value: 'WELLNESS', label: 'Health & wellness' },
-  { value: 'GENERAL', label: 'General' },
 ]
 
 function base64ToBytes(b64: string) {
@@ -76,7 +73,7 @@ export default function PhoneAlerts({ clientId, isAdmin, onClose }: { clientId: 
         try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64ToBytes(state.publicKey) }) }
         catch { throw new Error('This browser wouldn’t sign up for notifications. Check notifications are allowed for this app in your phone’s settings, then try again.') }
       }
-      await post({ subscription: sub.toJSON(), types })
+      await post({ subscription: sub.toJSON(), types: chosen() })
       setEndpoint(sub.endpoint); setState({ ...state, subscribed: true })
       setMsg('✓ Notifications are on for this device')
     } catch (e: any) { setError(e?.message ?? 'Couldn’t turn notifications on') } finally { setBusy(false) }
@@ -88,7 +85,7 @@ export default function PhoneAlerts({ clientId, isAdmin, onClose }: { clientId: 
       const reg = await navigator.serviceWorker.getRegistration('/')
       const sub = await reg?.pushManager.getSubscription()
       if (!sub) throw new Error('Turn notifications on first')
-      await post({ subscription: sub.toJSON(), types })
+      await post({ subscription: sub.toJSON(), types: chosen() })
       setMsg('✓ Saved')
     } catch (e: any) { setError(e?.message ?? 'Couldn’t save') } finally { setBusy(false) }
   }
@@ -110,6 +107,8 @@ export default function PhoneAlerts({ clientId, isAdmin, onClose }: { clientId: 
     } catch (e: any) { setError(e?.message ?? 'Couldn’t turn them off') } finally { setBusy(false) }
   }
 
+  // Everything ticked means everything, including kinds not listed here (e.g. general)
+  const chosen = () => (KINDS.every((k) => types.includes(k.value)) ? null : types)
   const toggle = (v: string) => setTypes((t) => (t.includes(v) ? t.filter((x) => x !== v) : [...t, v]))
 
   return (

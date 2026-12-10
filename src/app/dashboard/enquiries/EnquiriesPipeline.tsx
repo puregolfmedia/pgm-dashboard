@@ -20,23 +20,22 @@ const STAGES: { value: Status; label: string; dot: string }[] = [
   { value: 'BOOKED', label: 'Joined / booked', dot: '#1E7A45' },
   { value: 'LOST', label: 'Lost', dot: '#9AA39D' },
 ]
-const TYPES: { value: Type; label: string }[] = [
-  { value: 'MEMBERSHIP', label: 'Membership' },
-  { value: 'WEDDING', label: 'Wedding' },
-  { value: 'SOCIETY', label: 'Society' },
-  { value: 'DRIVING_RANGE', label: 'Driving range' },
-  { value: 'FUNCTION', label: 'Function / party' },
-  { value: 'LESSONS', label: 'Golf lessons' },
-  { value: 'WELLNESS', label: 'Health & wellness' },
-  { value: 'GENERAL', label: 'General' },
-]
+// Every kind of enquiry the dashboard knows, for showing labels
+const TYPE_LABELS: Record<Type, string> = {
+  MEMBERSHIP: 'Membership', GOLF: 'Golf', WEDDING: 'Wedding', SOCIETY: 'Society', DRIVING_RANGE: 'Driving range',
+  FUNCTION: 'Function / party', LESSONS: 'Golf lessons', WELLNESS: 'Health & wellness', GENERAL: 'General',
+}
+// The kinds offered in filters and dropdowns: only those the club has an enquiry form for.
+// (Wedding, driving range and general are hidden until there's a form for them.)
+const TYPES: { value: Type; label: string }[] = (['MEMBERSHIP', 'LESSONS', 'SOCIETY', 'FUNCTION', 'WELLNESS'] as Type[])
+  .map((value) => ({ value, label: TYPE_LABELS[value] }))
 const SOURCES: Record<string, string> = {
   website_form: 'Website form', facebook_lead: 'Facebook lead form', instagram_lead: 'Instagram lead form',
   phone: 'Phone', walk_in: 'Walk-in', email: 'Email', manual: 'Added by hand',
 }
 const PERIODS = [{ days: 30, label: 'Last 30 days' }, { days: 90, label: 'Last 90 days' }, { days: 365, label: 'Last 12 months' }, { days: 3650, label: 'All time' }]
 
-const typeLabel = (t: Type) => TYPES.find((x) => x.value === t)?.label ?? t
+const typeLabel = (t: Type) => TYPE_LABELS[t] ?? t
 const stageLabel = (s: Status, t: Type) =>
   s === 'BOOKED' ? (t === 'MEMBERSHIP' ? 'Joined' : 'Booked') : s === 'TOUR_BOOKED' ? (t === 'MEMBERSHIP' ? 'Tour booked' : 'Viewing booked') : STAGES.find((x) => x.value === s)!.label
 const gbp = (n: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(n)
@@ -453,7 +452,8 @@ function Detail({ id, isAdmin, onClose, onChanged }: { id: string; isAdmin: bool
               <label htmlFor="enq-type" className="text-sm font-semibold text-pgm-ink">Type</label>
               <select id="enq-type" value={e.type} onChange={(ev) => save({ type: ev.target.value })}
                 className="mt-2 block w-full px-3 py-2 rounded-lg border border-pgm-line bg-white text-sm text-pgm-ink">
-                {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                {(TYPES.some((t) => t.value === e.type) ? TYPES : [{ value: e.type, label: typeLabel(e.type) }, ...TYPES])
+                  .map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
               </select>
             </div>
 
