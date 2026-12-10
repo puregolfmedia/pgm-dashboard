@@ -130,7 +130,7 @@ export default function PhoneAlerts({ clientId, isAdmin, onClose }: { clientId: 
             <ol className="list-decimal pl-5 space-y-1 leading-relaxed">
               <li>In Safari, tap the <strong>Share</strong> button (the square with an arrow).</li>
               <li>Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
-              <li>Open <strong>Enquiries</strong> from your home screen, sign in, and open Phone alerts again.</li>
+              <li>Open <strong>PGM</strong> from your home screen, sign in, and open Phone alerts again.</li>
             </ol>
             <p className="text-xs text-gray-500">iPhones only allow notifications from apps on the home screen. Needs iOS 16.4 or later.</p>
           </section>
@@ -177,7 +177,7 @@ export default function PhoneAlerts({ clientId, isAdmin, onClose }: { clientId: 
 
         {env !== 'ios-browser' && (
           <details className="text-sm text-gray-600 border-t border-pgm-line pt-4">
-            <summary className="cursor-pointer font-medium text-pgm-ink">Put Enquiries on your home screen</summary>
+            <summary className="cursor-pointer font-medium text-pgm-ink">Put PGM on your home screen</summary>
             <ul className="mt-2 space-y-1.5 leading-relaxed">
               <li><strong>iPhone:</strong> in Safari, tap Share, then <em>Add to Home Screen</em>.</li>
               <li><strong>Android:</strong> in Chrome, tap ⋮, then <em>Install app</em> or <em>Add to Home screen</em>.</li>
