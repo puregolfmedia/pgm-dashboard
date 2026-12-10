@@ -22,15 +22,16 @@ async function loadOwned(id: string) {
 export async function GET(_request: Request, { params }: { params: { id: string } }) {
   const found = await loadOwned(params.id)
   if (found.error) return found.error
-  const [events, client, actor] = await Promise.all([
+  const [events, client, me] = await Promise.all([
     prisma.enquiryEvent.findMany({ where: { enquiryId: params.id }, orderBy: { at: 'asc' } }),
     prisma.client.findUnique({ where: { id: found.enquiry!.clientId }, select: { name: true } }),
-    actorFromSession(found.user),
+    (found.user as any)?.id ? prisma.user.findUnique({ where: { id: (found.user as any).id }, select: { displayName: true } }) : null,
   ])
   const view = toView(found.enquiry)
-  // One-tap WhatsApp reply, signed with the name of whoever is looking at it
+  // One-tap WhatsApp reply, signed with the display name of whoever is looking at it
+  // (a login without one signs it "the team")
   const whatsapp = view.anonymised ? null
-    : whatsappLink({ phone: view.phone, name: view.name, staff: actor.name, club: client?.name ?? 'the club', type: found.enquiry!.type })
+    : whatsappLink({ phone: view.phone, name: view.name, staff: me?.displayName ?? null, club: client?.name ?? 'the club', type: found.enquiry!.type })
   return NextResponse.json({ data: { ...view, events, whatsapp }, error: null })
 }
 
