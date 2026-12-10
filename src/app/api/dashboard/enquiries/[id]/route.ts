@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { whatsappLink } from '@/lib/whatsapp'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { toView, logEvent, actorFromSession, parseType, STATUSES } from '@/lib/crm'
@@ -21,8 +22,16 @@ async function loadOwned(id: string) {
 export async function GET(_request: Request, { params }: { params: { id: string } }) {
   const found = await loadOwned(params.id)
   if (found.error) return found.error
-  const events = await prisma.enquiryEvent.findMany({ where: { enquiryId: params.id }, orderBy: { at: 'asc' } })
-  return NextResponse.json({ data: { ...toView(found.enquiry), events }, error: null })
+  const [events, client, actor] = await Promise.all([
+    prisma.enquiryEvent.findMany({ where: { enquiryId: params.id }, orderBy: { at: 'asc' } }),
+    prisma.client.findUnique({ where: { id: found.enquiry!.clientId }, select: { name: true } }),
+    actorFromSession(found.user),
+  ])
+  const view = toView(found.enquiry)
+  // One-tap WhatsApp reply, signed with the name of whoever is looking at it
+  const whatsapp = view.anonymised ? null
+    : whatsappLink({ phone: view.phone, name: view.name, staff: actor.name, club: client?.name ?? 'the club', type: found.enquiry!.type })
+  return NextResponse.json({ data: { ...view, events, whatsapp }, error: null })
 }
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
