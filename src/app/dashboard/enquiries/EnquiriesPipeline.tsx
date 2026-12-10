@@ -341,11 +341,11 @@ function Detail({ id, isAdmin, onClose, onChanged }: { id: string; isAdmin: bool
   const [lostReason, setLostReason] = useState('')
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
-  const [sentPrompt, setSentPrompt] = useState(false)
-  // Opening WhatsApp is noted on the enquiry's history; then offer to move it on
-  function openedWhatsApp() {
-    fetch(`/api/dashboard/enquiries/${id}/whatsapp`, { method: 'POST' }).catch(() => {})
-    setSentPrompt(true)
+  const [movedByWhatsApp, setMovedByWhatsApp] = useState(false)
+  // Tapping WhatsApp notes it on the history and moves a New enquiry to Contacted, with an Undo
+  async function openedWhatsApp() {
+    const r = await fetch(`/api/dashboard/enquiries/${id}/whatsapp`, { method: 'POST' }).then((x) => x.json()).catch(() => null)
+    if (r?.data?.moved) { setMovedByWhatsApp(true); await fetchOne(); onChanged() }
   }
 
   const fetchOne = useCallback(async () => {
@@ -423,12 +423,11 @@ function Detail({ id, isAdmin, onClose, onChanged }: { id: string; isAdmin: bool
               {e.phone && <a href={`tel:${e.phone.replace(/\s/g, '')}`} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-pgm-green text-white text-sm font-medium">Call {e.phone}</a>}
               {e.email && <a href={`mailto:${e.email}`} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-pgm-line text-pgm-green text-sm font-medium break-all">Email {e.email}</a>}
             </div>
-            {sentPrompt && e.status === 'NEW' && (
+            {movedByWhatsApp && (
               <div className="flex flex-wrap items-center gap-2 bg-[#E6F2EA] rounded-lg px-3 py-2.5 -mt-1">
-                <span className="text-sm text-pgm-ink">Sent your WhatsApp?</span>
-                <button type="button" onClick={() => { setSentPrompt(false); save({ status: 'CONTACTED' }, '✓ Moved to Contacted') }}
-                  className="px-3 py-1.5 rounded-lg bg-pgm-green text-white text-sm font-medium">Move to Contacted</button>
-                <button type="button" onClick={() => setSentPrompt(false)} className="text-sm text-gray-500 underline underline-offset-2">Not yet</button>
+                <span className="text-sm text-pgm-ink">✓ Moved to Contacted.</span>
+                <button type="button" onClick={() => { setMovedByWhatsApp(false); save({ status: 'NEW' }, 'Moved back to New') }}
+                  className="text-sm font-medium text-pgm-green underline underline-offset-2">Undo, I didn’t send it</button>
               </div>
             )}
             <p className="text-xs text-gray-500 -mt-3">
