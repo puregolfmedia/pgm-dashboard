@@ -370,6 +370,8 @@ export interface GA4VisitorMetrics extends VisitorTotals {
   /** Visits and people that included a members-only page (signing in, the diary…) */
   members?: { sessions: number; people: number; previous: { sessions: number; people: number } | null } | null
   fourWeeksEarlier?: { start: string; end: string; sessions: number; totalUsers: number | null; newUsers: number | null; partial: boolean } | null
+  /** The pages people spend longest on (average engagement time per view), members' pages left out */
+  longestReads?: { path: string; title: string; seconds: number; views: number }[]
 }
 
 export async function fetchGA4Visitors(
@@ -399,7 +401,7 @@ export async function fetchGA4Visitors(
   const weeksOk = weeks.startDate <= weeks.endDate
   const none = Promise.resolve([{ rows: [] as any[] }] as const)
 
-  const [[summary], [devices], [channels], [channelBookings], [dailyNow], [dailyPrev], [newVsReturning], [weeksSummary], [weeksDaily], [members]] = await Promise.all([
+  const [[summary], [devices], [channels], [channelBookings], [dailyNow], [dailyPrev], [newVsReturning], [weeksSummary], [weeksDaily], [members], [pages]] = await Promise.all([
     client.runReport({
       property,
       dateRanges: both,
@@ -454,6 +456,16 @@ export async function fetchGA4Visitors(
     !memberPages?.length ? none : client.runReport({
       property, dateRanges: both, metrics: [{ name: 'sessions' }, { name: 'activeUsers' }], dimensionFilter: memberPageFilter(memberPages),
     }),
+    // Time actively spent on each page (the tab in front), for "longest reads"
+    client.runReport({
+      property, dateRanges: current,
+      dimensions: [{ name: 'pagePath' }, { name: 'pageTitle' }],
+      metrics: [{ name: 'userEngagementDuration' }, { name: 'screenPageViews' }],
+      ...(memberPages?.length ? { dimensionFilter: { notExpression: memberPageFilter(memberPages) } } : {}),
+      orderBys: [{ metric: { metricName: 'screenPageViews' }, desc: true }],
+      limit: 200,
+    // An extra; if Google refuses it, the rest of the website figures still show
+    }).catch((err: any) => { console.error('[ga4] longest reads', err?.message ?? err); return [{ rows: [] as any[] }] as const }),
   ])
 
   // With two date ranges and no other dimension, GA4 labels each row with the range name
@@ -510,8 +522,36 @@ export async function fetchGA4Visitors(
     prevDay.setUTCDate(prevDay.getUTCDate() + 1)
   }
 
+  // Longest reads: average time on a page per view, among pages seen often enough to trust
+  // (at least 20 views, or 10 for a short period). One page can show under a few titles, so group by address.
+  const byPage = new Map<string, { title: string; secs: number; views: number; topViews: number }>()
+  for (const x of pages.rows ?? []) {
+    const path = x.dimensionValues?.[0]?.value ?? ''
+    const rawTitle = x.dimensionValues?.[1]?.value ?? ''
+    const secs = parseFloat(x.metricValues?.[0]?.value ?? '0'), views = parseFloat(x.metricValues?.[1]?.value ?? '0')
+    if (!path || path === '(not set)') continue
+    const p = byPage.get(path) ?? { title: '', secs: 0, views: 0, topViews: 0 }
+    p.secs += secs; p.views += views
+    if (views > p.topViews && rawTitle && rawTitle !== '(not set)') { p.title = rawTitle; p.topViews = views }
+    byPage.set(path, p)
+  }
+  const spanDays = Math.round((Date.parse(r.end) - Date.parse(r.start)) / 86_400_000) + 1
+  const minViews = spanDays <= 14 ? 10 : 20
+  const niceTitle = (title: string, path: string) => {
+    const t = title.split(/\s+[:|–—-]\s+/)[0].trim()
+    if (t && t.length <= 60) return path === '/' ? 'Home page' : t
+    const last = path.split('/').filter(Boolean).pop()
+    return last ? last.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase()) : 'Home page'
+  }
+  const longestReads = Array.from(byPage.entries())
+    .filter(([, p]) => p.views >= minViews && p.secs > 0)
+    .map(([path, p]) => ({ path, title: niceTitle(p.title, path), seconds: p.secs / p.views, views: p.views }))
+    .sort((a, b) => b.seconds - a.seconds)
+    .slice(0, 3)
+
   return {
     ...now,
+    longestReads,
     previous: prevTotals,
     deviceBreakdown: (devices.rows ?? []).map((x) => ({
       device: x.dimensionValues?.[0]?.value ?? '',
