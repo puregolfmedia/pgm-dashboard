@@ -84,6 +84,8 @@ export interface NewEnquiry {
   consentWording?: string | null
   /** Ignore a repeat from the same person, of the same type, within this many minutes (e.g. a form sent twice) */
   dedupeMinutes?: number
+  /** Ignore a repeat of an enquiry from the same person, of the same type, received at exactly this time (a relayed enquiry sent again) */
+  dedupeExact?: boolean
 }
 
 const clip = (v: string | null | undefined, n: number) => (v && v.trim() ? v.trim().slice(0, n) : null)
@@ -139,6 +141,10 @@ export async function createEnquiry(input: NewEnquiry, actor: Actor = SYSTEM) {
         where: { contactId: contact.id, type, receivedAt: { gte: new Date(Date.now() - input.dedupeMinutes * 60_000) } },
       })
       if (recent) return Object.assign(recent, { isNew: false })
+    }
+    if (contact && input.dedupeExact && input.receivedAt) {
+      const same = await tx.enquiry.findFirst({ where: { contactId: contact.id, type, receivedAt: input.receivedAt } })
+      if (same) return Object.assign(same, { isNew: false })
     }
     const enquiry = await tx.enquiry.create({
       data: {
