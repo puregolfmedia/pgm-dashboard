@@ -24,7 +24,6 @@ import Icon from '@/components/ui/Icon'
 import { pctChange } from '@/lib/utils'
 import AdsDetail from '@/components/dashboard/AdsDetail'
 import SocialSection from '@/components/dashboard/SocialSection'
-import EmailResults from '@/components/dashboard/EmailResults'
 import { buildSummary } from '@/lib/summary'
 import type { GoalProgress } from '@/lib/goals'
 
@@ -65,7 +64,6 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
   const [social, setSocial] = useState<Loaded<any>>(empty)
   const [clicks, setClicks] = useState<Loaded<any>>(empty)
   // Enquiries over the same dates as the emails, to count those that came from emails
-  const [emailEnquiries, setEmailEnquiries] = useState<any[] | null>(null)
   const [email, setEmail] = useState<Loaded<any>>(empty)
   const [emailLoading, setEmailLoading] = useState(true)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
@@ -104,7 +102,6 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
       const from = start ?? new Date(Date.now() - 90 * 86_400_000).toISOString().slice(0, 10)
       setEmailLoading(true)
       load(`/api/dashboard/email?clientId=${clientId}&from=${from}&to=${to}`).then((e) => { setEmail(e); setEmailLoading(false) })
-      load(`/api/dashboard/enquiries?clientId=${clientId}&from=${from}&to=${to}`).then((r) => setEmailEnquiries(r.data?.enquiries ?? null))
     })
   }, [clientId])
 
@@ -355,9 +352,8 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
       {/* Email */}
       {emailOn ? (
         <Section icon="email" id="email" title="Email marketing"
-          intro={`Every email sent${emailSince ? ` since ${longDate(emailSince)}` : ' in the last 90 days'}, how many people opened it, and how many clicked a link. This section isn’t affected by the dates chosen above.`}>
+          intro={`Every email sent${emailSince ? ` since ${longDate(emailSince)}` : ' in the last 90 days'}, how many reached inboxes, how many people opened them, and how many clicked a link. This section isn’t affected by the dates chosen above.`}>
           <EmailCampaigns data={email.data} loading={emailLoading} error={email.error} />
-          <EmailResults data={email.data} enquiries={emailEnquiries} loading={emailLoading} />
         </Section>
       ) : isAdmin && <p className="text-xs text-gray-400">Email (Mailchimp) isn’t connected for this club yet.</p>}
 
