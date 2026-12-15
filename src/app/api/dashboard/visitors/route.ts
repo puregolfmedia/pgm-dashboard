@@ -33,7 +33,7 @@ export async function GET(request: Request) {
   const demo = await demoResponse(requestedClientId, 'visitors', days, area)
   if (demo) return demo
 
-  const cacheKey = makeCacheKey(requestedClientId, 'visitors-v9', `${range.key}:${area}`)
+  const cacheKey = makeCacheKey(requestedClientId, 'visitors-v10', `${range.key}:${area}`)
   const cached = await cacheGet<any>(cacheKey)
   if (cached) return NextResponse.json({ data: cached.data, lastUpdated: cached.fetchedAt, error: null })
 
