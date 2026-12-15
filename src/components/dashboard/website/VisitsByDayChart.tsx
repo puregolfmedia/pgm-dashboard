@@ -41,7 +41,7 @@ const span = (a: string, b: string) => {
 
 /**
  * Website visits each day. A button adds the same weekdays 4 weeks earlier as a
- * dashed line (so weekends line up), and switches the totals' changes to match.
+ * gold line (so weekends line up), and switches the totals' changes to match.
  */
 export default function VisitsByDayChart({ daily, totals, previous, weeksEarlier, className, trackingFrom, markers = [] }: Props) {
   const [comparing, setComparing] = useState(false)
@@ -122,7 +122,7 @@ export default function VisitsByDayChart({ daily, totals, previous, weeksEarlier
             />
             {on && (
               <Line type="monotone" dataKey="weeksAgo" name="Same weekday, 4 weeks earlier" stroke="#B08A4A" strokeWidth={1.75}
-                strokeDasharray="5 4" dot={false} activeDot={{ r: 3, fill: '#B08A4A' }} isAnimationActive={false} />
+                dot={false} activeDot={{ r: 3, fill: '#B08A4A' }} isAnimationActive={false} />
             )}
             {markerDays.map((m) => (
               <ReferenceLine key={m.date} x={dayLabel(m.date.replace(/-/g, ''))} stroke={KINDS[m.kind].colour} strokeOpacity={0.55}
