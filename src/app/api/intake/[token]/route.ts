@@ -6,6 +6,7 @@ import { piiReady } from '@/lib/pii'
 import { allowRequest, requesterKey } from '@/lib/rateLimit'
 import { sendEnquiryEmails } from '@/lib/enquiryEmails'
 import { sendEnquiryPush } from '@/lib/push'
+import { timingSafeEqual } from 'crypto'
 
 // Public endpoint that website forms post enquiries to:
 //   POST /api/intake/<club's secret token>?category=Christmas%20party&type=FUNCTION
@@ -14,6 +15,12 @@ import { sendEnquiryPush } from '@/lib/push'
 // marketing_consent (a ticked box) and form_name.
 // The token is the only credential, so it is long and random, and can be
 // regenerated from the admin panel if it leaks.
+//
+// Our own sites (e.g. The Fairway) can relay enquiries server-to-server with
+// the header `x-pgm-relay-secret: <INTAKE_RELAY_SECRET>`. A relay isn't held
+// to the per-connection limit (every relay comes from the same server), may
+// say when the enquiry was really made (`received_at`, so a late resend keeps
+// its time), and sending the same one twice never creates a second enquiry.
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -34,8 +41,9 @@ export async function POST(request: Request, { params }: { params: { token: stri
     : null
   if (!client) return NextResponse.json({ ok: false, error: 'Unknown form address' }, { status: 404, headers: CORS })
 
+  const relay = isRelay(request)
   // At most 30 enquiries an hour from one connection to one club's address
-  if (!(await allowRequest(requesterKey(request, `intake:${client.id}`), 30, 60 * 60 * 1000))) {
+  if (!relay && !(await allowRequest(requesterKey(request, `intake:${client.id}`), 30, 60 * 60 * 1000))) {
     return NextResponse.json({ ok: false, error: 'Too many enquiries. Try again later.' }, { status: 429, headers: CORS })
   }
 
@@ -95,6 +103,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
     consentWording: fields.consent_wording,
     // A website form can fire twice (double click, or the page re-sent after a failed check)
     dedupeMinutes: 10,
+    ...(relay && relayedTime(fields.received_at) && { receivedAt: relayedTime(fields.received_at)!, dedupeExact: true }),
   })
   // A repeat of the same enquiry gets no second confirmation or alert
   if (enquiry.isNew) {
@@ -105,6 +114,22 @@ export async function POST(request: Request, { params }: { params: { token: stri
     })])
   }
   return done()
+}
+
+function isRelay(request: Request) {
+  const secret = process.env.INTAKE_RELAY_SECRET
+  const given = request.headers.get('x-pgm-relay-secret')
+  if (!secret || secret.length < 24 || !given) return false
+  const a = Buffer.from(given), b = Buffer.from(secret)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+/** A relayed enquiry's real time, if it's believable: not in the future, not over 60 days old */
+function relayedTime(value?: string) {
+  const t = value ? new Date(value) : null
+  if (!t || isNaN(t.getTime())) return null
+  const age = Date.now() - t.getTime()
+  return age > -5 * 60_000 && age < 60 * 86_400_000 ? t : null
 }
 
 /** "https://www.club.co.uk/about-us/weddings/" → "/about-us/weddings/" */
