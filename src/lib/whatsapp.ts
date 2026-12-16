@@ -35,6 +35,7 @@ const ABOUT: Partial<Record<EnquiryType, [string, string]>> = {
   FUNCTION: ['event', 'When would be a good time to chat through what you have in mind?'],
   WEDDING: ['wedding', 'When would be a good time to chat through what you have in mind?'],
   WELLNESS: ['health and wellness', 'When would be a good time to chat?'],
+  CLUBHOUSE: ['clubhouse', 'When are you hoping to come in, and for how many?'],
 }
 
 /** "Hi Sarah, it's Glenn at Hennerton Golf Club. Thanks for your membership enquiry. When would suit you…?" */

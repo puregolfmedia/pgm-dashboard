@@ -12,14 +12,14 @@ import type { EnquiryType } from '@/generated/prisma/client'
 
 const SYSTEM: Actor = { id: null, name: 'Automatic' }
 
-/** Weddings and functions can go to different staff (e.g. the clubhouse) from golf and membership. */
-const EVENT_TYPES: EnquiryType[] = ['WEDDING', 'FUNCTION']
+/** Weddings, functions and clubhouse enquiries can go to different staff (e.g. the clubhouse team) from golf and membership. */
+const EVENT_TYPES: EnquiryType[] = ['WEDDING', 'FUNCTION', 'CLUBHOUSE']
 
 const TYPE_NOUN: Record<EnquiryType, string> = {
-  MEMBERSHIP: 'membership', GOLF: 'golf', WEDDING: 'wedding', SOCIETY: 'society', DRIVING_RANGE: 'driving range', FUNCTION: 'event', LESSONS: 'golf lessons', WELLNESS: 'health and wellness', GENERAL: '',
+  MEMBERSHIP: 'membership', GOLF: 'golf', WEDDING: 'wedding', SOCIETY: 'society', DRIVING_RANGE: 'driving range', FUNCTION: 'event', LESSONS: 'golf lessons', WELLNESS: 'health and wellness', CLUBHOUSE: 'clubhouse', GENERAL: '',
 }
 const TYPE_LABEL: Record<EnquiryType, string> = {
-  MEMBERSHIP: 'Membership', GOLF: 'Golf', WEDDING: 'Wedding', SOCIETY: 'Society', DRIVING_RANGE: 'Driving range', FUNCTION: 'Function / party', LESSONS: 'Golf lessons', WELLNESS: 'Health & wellness', GENERAL: 'General',
+  MEMBERSHIP: 'Membership', GOLF: 'Golf', WEDDING: 'Wedding', SOCIETY: 'Society', DRIVING_RANGE: 'Driving range', FUNCTION: 'Function / party', LESSONS: 'Golf lessons', WELLNESS: 'Health & wellness', CLUBHOUSE: 'Clubhouse', GENERAL: 'General',
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))

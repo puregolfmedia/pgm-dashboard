@@ -12,6 +12,7 @@ export const ENQUIRY_TYPES: { value: EnquiryType; label: string }[] = [
   { value: 'FUNCTION', label: 'Function / party' },
   { value: 'LESSONS', label: 'Golf lessons' },
   { value: 'WELLNESS', label: 'Health & wellness' },
+  { value: 'CLUBHOUSE', label: 'Clubhouse' },
   { value: 'GENERAL', label: 'General' },
 ]
 
@@ -36,6 +37,7 @@ export function inferType(...texts: (string | null | undefined)[]): EnquiryType 
   if (/\blessons?\b|coaching|tuition|golf pro|\bpga\b|swing|performance studio|junior academy/.test(t)) return 'LESSONS'
   if (/wellness|\bgym\b|\bspa\b|massage|fitness|pilates|yoga|treatment/.test(t)) return 'WELLNESS'
   if (/driving range|\brange\b|range balls|toptracer/.test(t)) return 'DRIVING_RANGE'
+  if (/afternoon tea|\bmenu\b|book a table|table for|breakfast|sunday roast|\bcarvery\b|\brestaurant\b/.test(t)) return 'CLUBHOUSE'
   if (/christmas|festive|party|parties|function|private hire|celebration|birthday|wake|lunch|dinner|afternoon tea|event|venue|meeting/.test(t)) return 'FUNCTION'
   return 'GENERAL'
 }
@@ -53,7 +55,9 @@ export function typeFromPage(url?: string | null): EnquiryType | null {
   if (/societ/.test(path)) return 'SOCIETY'
   if (/golf-tuition|lesson|coaching|performance-studio|academy/.test(path)) return 'LESSONS'
   if (/health-wellness|wellness|\bgym\b|\bspa\b/.test(path)) return 'WELLNESS'
-  if (/club-events|christmas|festive|function|part(y|ies)|private-hire|afternoon-tea|venue-hire/.test(path)) return 'FUNCTION'
+  if (/club-events|christmas|festive|function|part(y|ies)|private-hire|private-events|venue-hire/.test(path)) return 'FUNCTION'
+  // The clubhouse's own pages (afternoon tea, the menu…): food, drink and tables
+  if (/\/clubhouse(\/|$)|afternoon-tea/.test(path)) return 'CLUBHOUSE'
   return null
 }
 

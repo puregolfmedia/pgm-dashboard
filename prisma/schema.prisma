@@ -110,6 +110,7 @@ enum EnquiryType {
   FUNCTION
   LESSONS
   WELLNESS
+  CLUBHOUSE
   GENERAL
 }
 
