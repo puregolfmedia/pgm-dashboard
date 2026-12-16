@@ -8,8 +8,8 @@ import Button from '@/components/ui/Button'
 
 const KINDS: { value: string; label: string }[] = [
   { value: 'MEMBERSHIP', label: 'Membership' },
-  { value: 'LESSONS', label: 'Golf lessons' },
   { value: 'SOCIETY', label: 'Society' },
+  { value: 'LESSONS', label: 'Golf lessons' },
   { value: 'FUNCTION', label: 'Function / party' },
   { value: 'CLUBHOUSE', label: 'Clubhouse' },
   { value: 'WELLNESS', label: 'Health & wellness' },
