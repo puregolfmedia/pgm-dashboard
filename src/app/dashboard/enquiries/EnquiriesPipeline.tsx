@@ -11,7 +11,7 @@ import Icon from '@/components/ui/Icon'
 
 type Status = 'NEW' | 'CONTACTED' | 'TOUR_BOOKED' | 'BOOKED' | 'LOST'
 type View = 'board' | 'list' | 'results'
-type Type = 'MEMBERSHIP' | 'GOLF' | 'WEDDING' | 'SOCIETY' | 'DRIVING_RANGE' | 'FUNCTION' | 'LESSONS' | 'WELLNESS' | 'GENERAL'
+type Type = 'MEMBERSHIP' | 'GOLF' | 'WEDDING' | 'SOCIETY' | 'DRIVING_RANGE' | 'FUNCTION' | 'LESSONS' | 'WELLNESS' | 'CLUBHOUSE' | 'GENERAL'
 
 const STAGES: { value: Status; label: string; dot: string }[] = [
   { value: 'NEW', label: 'New', dot: '#2F6FB5' },
@@ -23,11 +23,11 @@ const STAGES: { value: Status; label: string; dot: string }[] = [
 // Every kind of enquiry the dashboard knows, for showing labels
 const TYPE_LABELS: Record<Type, string> = {
   MEMBERSHIP: 'Membership', GOLF: 'Golf', WEDDING: 'Wedding', SOCIETY: 'Society', DRIVING_RANGE: 'Driving range',
-  FUNCTION: 'Function / party', LESSONS: 'Golf lessons', WELLNESS: 'Health & wellness', GENERAL: 'General',
+  FUNCTION: 'Function / party', LESSONS: 'Golf lessons', WELLNESS: 'Health & wellness', CLUBHOUSE: 'Clubhouse', GENERAL: 'General',
 }
 // The kinds offered in filters and dropdowns: only those the club has an enquiry form for.
 // (Wedding, driving range and general are hidden until there's a form for them.)
-const TYPES: { value: Type; label: string }[] = (['MEMBERSHIP', 'LESSONS', 'SOCIETY', 'FUNCTION', 'WELLNESS'] as Type[])
+const TYPES: { value: Type; label: string }[] = (['MEMBERSHIP', 'LESSONS', 'SOCIETY', 'FUNCTION', 'CLUBHOUSE', 'WELLNESS'] as Type[])
   .map((value) => ({ value, label: TYPE_LABELS[value] }))
 const SOURCES: Record<string, string> = {
   website_form: 'Website form', facebook_lead: 'Facebook lead form', instagram_lead: 'Instagram lead form',

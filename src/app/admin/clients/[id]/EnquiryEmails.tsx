@@ -88,7 +88,7 @@ export default function EnquiryEmails({ clientId }: { clientId: string }) {
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); post({ alertEmails: f.alertEmails, alertEventEmails: f.alertEventEmails }, '✓ Alert addresses saved') }}>
           <Input id="alertEmails" label="Golf, membership and other enquiries go to" placeholder="glenn@club.co.uk, michael@club.co.uk"
             hint="Email addresses, separated by commas." value={f.alertEmails} onChange={set('alertEmails')} />
-          <Input id="alertEventEmails" label="Weddings and functions go to (optional)" placeholder="abbie@club.co.uk"
+          <Input id="alertEventEmails" label="Weddings, functions and clubhouse go to (optional)" placeholder="abbie@club.co.uk"
             hint="Leave empty to send these to the addresses above too." value={f.alertEventEmails} onChange={set('alertEventEmails')} />
           <div className="flex flex-wrap gap-3 items-center">
             <Button type="submit" variant="secondary" disabled={busy}>Save</Button>

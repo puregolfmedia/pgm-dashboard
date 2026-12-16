@@ -11,6 +11,7 @@ const KINDS: { value: string; label: string }[] = [
   { value: 'LESSONS', label: 'Golf lessons' },
   { value: 'SOCIETY', label: 'Society' },
   { value: 'FUNCTION', label: 'Function / party' },
+  { value: 'CLUBHOUSE', label: 'Clubhouse' },
   { value: 'WELLNESS', label: 'Health & wellness' },
 ]
 

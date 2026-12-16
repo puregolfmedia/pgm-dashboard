@@ -72,7 +72,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
       ...(b.ackFromEmail !== undefined && { ackFromEmail: list(b.ackFromEmail, 'send-from address')?.split(', ')[0] ?? null }),
       ...(b.ackReplyTo !== undefined && { ackReplyTo: list(b.ackReplyTo, 'reply-to address')?.split(', ')[0] ?? null }),
       ...(b.alertEmails !== undefined && { alertEmails: list(b.alertEmails, 'alert addresses') }),
-      ...(b.alertEventEmails !== undefined && { alertEventEmails: list(b.alertEventEmails, 'weddings and functions addresses') }),
+      ...(b.alertEventEmails !== undefined && { alertEventEmails: list(b.alertEventEmails, 'weddings, functions and clubhouse addresses') }),
     }
   } catch (err: any) {
     return NextResponse.json({ data: null, error: err.message }, { status: 400 })
