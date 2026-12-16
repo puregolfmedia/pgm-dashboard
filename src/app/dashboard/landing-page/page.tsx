@@ -2,7 +2,7 @@ import { auth } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import ActivityPage from './ActivityPage'
 
-export default async function VisitsAndClicksPage({ searchParams }: { searchParams: { viewAs?: string } }) {
+export default async function LandingPagePage({ searchParams }: { searchParams: { viewAs?: string } }) {
   const session = await auth()
   if (!session?.user) redirect('/login')
 

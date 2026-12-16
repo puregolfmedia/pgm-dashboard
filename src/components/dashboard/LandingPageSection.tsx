@@ -3,13 +3,15 @@
 import MetricCard from './MetricCard'
 import WidgetCard from './website/WidgetCard'
 
-// Visits and button clicks on the club's own enquiry site (e.g. The Fairway),
-// counted by the site itself: no cookies, so every visit is included.
+// The club's own landing page (e.g. The Fairway): visits, clicks on each
+// button and how well each contact form converts. Counted by the page itself,
+// with no cookies, so every visit is included.
 
 const nf = (n: number) => new Intl.NumberFormat('en-GB').format(Math.round(n))
+const pc = (n: number) => `${n.toLocaleString('en-GB', { maximumFractionDigits: 1 })}%`
 
 const PAGE_NAMES: Record<string, string> = {
-  '/': 'Homepage',
+  '/': 'Landing page (home)',
   '/enquire/societies': 'Societies form',
   '/enquire/membership': 'Membership form',
   '/enquire/tee-time': 'Tee time form',
@@ -46,39 +48,104 @@ export default function LandingPageSection({ data, loading, cmp }: { data: any; 
       </div>
     )
   }
-  const top = data.buttons?.[0]
+  const ctas: { name: string; count: number }[] = data.ctas ?? []
+  const ctaTotal = ctas.reduce((n, c) => n + c.count, 0)
+  const forms: any[] = data.forms ?? []
+  const formVisitors = forms.reduce((n, f) => n + f.visitors, 0)
+  const formEnquiries = forms.reduce((n, f) => n + f.enquiries, 0)
+  const top = ctas[0]?.count ? ctas[0] : null
   const t = data.today
+
   return (
     <>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <MetricCard label="Page visits" value={nf(data.views)} change={data.changes.views} changePeriod={cmp}
-          help={`Every time a page of ${data.site.name} was opened, including the forms.`} />
+        <MetricCard label="Visits" value={nf(data.views)} change={data.changes.views} changePeriod={cmp}
+          help="Every time a page was opened, including the contact forms." />
         <MetricCard label="Visitors" value={nf(data.visitors)} change={data.changes.visitors} changePeriod={cmp}
           help="Different people who visited, each counted once a day." />
-        <MetricCard label="Tee time clicks" value={nf(data.teeTimeClicks)} change={data.changes.teeTimeClicks} changePeriod={cmp}
-          help="Times someone tapped “Book Now” and went to BRS to book a tee time." />
+        <MetricCard label="Button clicks" value={nf(ctaTotal)} change={0}
+          help="Clicks on the page’s main buttons, added together. Each button is listed below." />
         <MetricCard label="Enquiries sent" value={nf(data.enquiries)} change={data.changes.enquiries} changePeriod={cmp}
-          help={`Enquiry forms filled in and sent on ${data.site.name}. Each one is in your enquiry list.`} />
+          help={formVisitors ? `Contact forms filled in and sent. Overall, ${pc(Math.min(100, (formEnquiries / formVisitors) * 100))} of people who opened a form sent it.` : 'Contact forms filled in and sent.'} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
-        <WidgetCard className="lg:col-span-2" title="Most clicked buttons"
-          intro={top ? `“${top.label}” was clicked most: ${nf(top.count)} ${top.count === 1 ? 'time' : 'times'}.` : 'Which buttons people pressed, most first.'}>
-          <BarList rows={data.buttons ?? []} empty="No clicks recorded for these dates yet." />
+      {/* Clicks on each button */}
+      <WidgetCard title="Clicks on each button"
+        intro={top ? `“${top.name}” was clicked most: ${nf(top.count)} ${top.count === 1 ? 'time' : 'times'}. Click rate is clicks as a share of visitors.` : 'How many times each button was clicked. Click rate is clicks as a share of visitors.'}>
+        <div className="overflow-x-auto -mx-4 sm:mx-0">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-gray-500 border-b border-pgm-line">
+                <th className="font-medium px-4 sm:px-0 py-2">Button</th>
+                <th className="font-medium px-3 py-2 text-right">Clicks</th>
+                <th className="font-medium px-4 sm:px-0 py-2 text-right">Click rate</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ctas.map((c, i) => (
+                <tr key={c.name} className="border-b border-pgm-line/60 last:border-0">
+                  <td className="px-4 sm:px-0 py-2.5 text-pgm-ink">
+                    {c.name}
+                    <div className="h-1.5 bg-pgm-cream rounded-full mt-1.5 overflow-hidden max-w-xs" aria-hidden>
+                      <div className="h-full rounded-full" style={{ width: `${(c.count / Math.max(1, ctas[0]?.count ?? 1)) * 100}%`, background: i === 0 && c.count ? '#084724' : '#7FA58C' }} />
+                    </div>
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{nf(c.count)}</td>
+                  <td className="px-4 sm:px-0 py-2.5 text-right tabular-nums text-gray-600">{data.visitors ? pc((c.count / data.visitors) * 100) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </WidgetCard>
+
+      {/* Conversion rate of each contact form */}
+      {forms.length > 0 && (
+        <WidgetCard title="Contact form conversion"
+          intro="For each form: how many people opened it, how many sent an enquiry, and the conversion rate (the share who sent it).">
+          <div className="overflow-x-auto -mx-4 sm:mx-0">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-gray-500 border-b border-pgm-line">
+                  <th className="font-medium px-4 sm:px-0 py-2">Form</th>
+                  <th className="font-medium px-3 py-2 text-right">Opened by</th>
+                  <th className="font-medium px-3 py-2 text-right">Enquiries sent</th>
+                  <th className="font-medium px-4 sm:px-0 py-2 text-right">Conversion rate</th>
+                </tr>
+              </thead>
+              <tbody>
+                {forms.map((f) => (
+                  <tr key={f.page} className="border-b border-pgm-line/60 last:border-0">
+                    <td className="px-4 sm:px-0 py-2.5 text-pgm-ink">{f.form}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{nf(f.visitors)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{nf(f.enquiries)}</td>
+                    <td className="px-4 sm:px-0 py-2.5 text-right font-semibold tabular-nums">{f.conversionRate == null ? '—' : pc(f.conversionRate)}</td>
+                  </tr>
+                ))}
+                <tr className="text-pgm-ink">
+                  <td className="px-4 sm:px-0 pt-3 font-semibold">All forms</td>
+                  <td className="px-3 pt-3 text-right tabular-nums font-semibold">{nf(formVisitors)}</td>
+                  <td className="px-3 pt-3 text-right tabular-nums font-semibold">{nf(formEnquiries)}</td>
+                  <td className="px-4 sm:px-0 pt-3 text-right font-semibold tabular-nums">{formVisitors ? pc(Math.min(100, (formEnquiries / formVisitors) * 100)) : '—'}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[11px] text-gray-400 mt-4">“—” means nobody opened that form in these dates. Test enquiries are left out.</p>
         </WidgetCard>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
         <WidgetCard title="Where visitors came from" intro="The ad, app or website that sent each visit.">
           <BarList rows={(data.sources ?? []).map((s: any) => ({ label: s.source, count: s.count }))} empty="No visits recorded for these dates yet." />
         </WidgetCard>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
-        <WidgetCard className="lg:col-span-2" title="Pages visited" intro="How often each page was opened.">
+        <WidgetCard title="Pages visited" intro="How often each page was opened.">
           <BarList rows={(data.pages ?? []).map((p: any) => ({ label: pageName(p.page), count: p.views }))} empty="No visits recorded for these dates yet." />
         </WidgetCard>
         {t && (
           <WidgetCard title="Today so far" intro="Live figures for today. They join the totals above tomorrow.">
             <dl className="grid grid-cols-2 gap-4">
-              {[['Page visits', t.views], ['Visitors', t.visitors], ['Tee time clicks', t.teeTimeClicks], ['Enquiries sent', t.enquiries]].map(([k, v]) => (
+              {[['Visits', t.views], ['Visitors', t.visitors], ['Clicks', t.clicks], ['Enquiries sent', t.enquiries]].map(([k, v]) => (
                 <div key={k as string}>
                   <dt className="text-xs text-gray-500">{k}</dt>
                   <dd className="text-[22px] font-semibold text-pgm-ink tabular-nums mt-1">{nf(v as number)}</dd>

@@ -6,12 +6,12 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { signOut } from 'next-auth/react'
 import ClubBrand from './ClubBrand'
 
-// The reporting page, the enquiries pipeline (CRM), and visits and clicks on
-// the club's own enquiry page
+// The reporting page, the enquiries pipeline (CRM), and the club's own landing
+// page (visits, clicks and form conversion)
 const navItems = [
   { label: 'Dashboard', href: '/dashboard' },
   { label: 'Enquiries', href: '/dashboard/enquiries' },
-  { label: 'Visits & clicks', href: '/dashboard/activity' },
+  { label: 'Landing Page', href: '/dashboard/landing-page' },
 ]
 
 function NavContent({ isAdmin, pathname, viewAs, onNav }: { isAdmin?: boolean; pathname: string; viewAs?: string | null; onNav?: () => void }) {

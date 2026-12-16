@@ -26,7 +26,18 @@ const DEMO = {
     { source: 'Direct (typed in, a link in an app or a QR code)', count: 390 }, { source: 'google.com', count: 160 },
   ],
   daily: [], teeTimeLabel: 'Book a tee time (BRS)',
+  forms: [
+    { form: 'Societies', page: '/enquire/societies', views: 148, visitors: 121, enquiries: 14, conversionRate: 11.6 },
+    { form: 'Membership', page: '/enquire/membership', views: 211, visitors: 170, enquiries: 26, conversionRate: 15.3 },
+    { form: 'Lessons', page: '/enquire/lessons', views: 102, visitors: 88, enquiries: 9, conversionRate: 10.2 },
+    { form: 'Event hire', page: '/enquire/events', views: 89, visitors: 74, enquiries: 9, conversionRate: 12.2 },
+  ],
 }
+const DEMO_CTAS = [
+  { label: 'Societies – Enquire now' }, { label: 'Membership – Enquire now' }, { label: 'Book a tee time (BRS)', name: 'Tee Times – Book Now (to BRS)' },
+  { label: 'Lessons – Enquire now' }, { label: 'Event hire – Enquire now' }, { label: 'Call the club', name: 'Phone number (tapped)' },
+  { label: 'Hennerton main website (Home)', name: 'Home (main website)' },
+]
 
 const pct = (now: number, before?: number | null) => (before ? Math.round(((now - before) / before) * 100) : 0)
 
@@ -41,10 +52,14 @@ export async function GET(request: Request) {
 
   const client = clientId ? await prisma.client.findUnique({ where: { id: clientId }, select: { name: true, slug: true, isDemo: true } }) : null
   if (!client) return NextResponse.json({ data: null, error: 'Not found' }, { status: 404 })
-  const site = client.isDemo ? { name: 'Enquiry page', url: '' } : landingPageFor(client)
+  const site = client.isDemo ? { name: 'Landing page', url: '', ctas: DEMO_CTAS } : landingPageFor(client)
   if (!site) return NextResponse.json({ data: null, error: 'Enquiry page not configured' }, { status: 404 })
+  // Every main button, including any not clicked yet, most clicked first
+  const ctaClicks = (d: any) => site.ctas
+    .map((c) => ({ name: c.name ?? c.label, count: (d.buttons ?? []).find((b: any) => b.label === c.label)?.count ?? 0 }))
+    .sort((a, b) => b.count - a.count)
   const withChanges = (d: any) => ({
-    ...d, site: { name: site.name, url: site.url },
+    ...d, site: { name: site.name, url: site.url }, ctas: ctaClicks(d),
     changes: {
       views: pct(d.views, d.previous?.views), visitors: pct(d.visitors, d.previous?.visitors),
       teeTimeClicks: pct(d.teeTimeClicks, d.previous?.teeTimeClicks), enquiries: pct(d.enquiries, d.previous?.enquiries),
