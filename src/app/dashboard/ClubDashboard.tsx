@@ -24,7 +24,6 @@ import Icon from '@/components/ui/Icon'
 import { pctChange } from '@/lib/utils'
 import AdsDetail from '@/components/dashboard/AdsDetail'
 import SocialSection from '@/components/dashboard/SocialSection'
-import LandingPageSection from '@/components/dashboard/LandingPageSection'
 import { buildSummary } from '@/lib/summary'
 import type { GoalProgress } from '@/lib/goals'
 
@@ -64,8 +63,6 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
   const [paid, setPaid] = useState<Loaded<any>>(empty)
   const [social, setSocial] = useState<Loaded<any>>(empty)
   const [clicks, setClicks] = useState<Loaded<any>>(empty)
-  // The club's own enquiry site (e.g. The Fairway), if it has one
-  const [landing, setLanding] = useState<Loaded<any>>(empty)
   // Enquiries over the same dates as the emails, to count those that came from emails
   const [email, setEmail] = useState<Loaded<any>>(empty)
   const [emailLoading, setEmailLoading] = useState(true)
@@ -87,9 +84,9 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
     Promise.all([
       load(`/api/dashboard/overview?${q}`), load(`/api/dashboard/visitors?${q}`), load(`/api/dashboard/notes?${q}`),
       load(`/api/dashboard/seo?${q}`), load(`/api/dashboard/paid-social?${q}`), load(`/api/dashboard/membership?${q}`),
-      load(`/api/dashboard/social?${q}`), load(`/api/dashboard/clicks?${q}`), load(`/api/dashboard/landing?${q}`),
-    ]).then(([o, v, n, s, p, mem, so, cl, la]) => {
-      setOverview(o); setVisitors(v); setNotes(n.data ?? []); setSeo(s); setPaid(p); setMembership(mem); setSocial(so); setClicks(cl); setLanding(la)
+      load(`/api/dashboard/social?${q}`), load(`/api/dashboard/clicks?${q}`),
+    ]).then(([o, v, n, s, p, mem, so, cl]) => {
+      setOverview(o); setVisitors(v); setNotes(n.data ?? []); setSeo(s); setPaid(p); setMembership(mem); setSocial(so); setClicks(cl)
       setLastUpdated(new Date())
       setLoading(false)
     })
@@ -194,7 +191,6 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
   const sections = [
     SHOW_ENQUIRIES && { id: 'enquiries', title: 'Enquiries', icon: 'enquiries' },
     membershipOn && { id: 'membership', title: 'Membership', icon: 'goals' },
-    landing.data && { id: 'enquiry-page', title: landing.data.site?.name ?? 'Enquiry page', icon: 'click' },
     websiteOn && { id: 'website', title: 'Website', icon: 'website' },
     emailOn && { id: 'email', title: 'Email', icon: 'email' },
     searchOn && { id: 'google', title: 'Google search', icon: 'search' },
@@ -314,16 +310,6 @@ export default function ClubDashboard({ clientId, isAdmin }: { clientId: string 
           intro="Growing membership value is the club’s top goal. This tracks the total against the target each month, and the membership enquiries coming from the website.">
           <MembershipTracker data={mem} compare={cmp} isAdmin={isAdmin} />
         </Section>
-      )}
-
-      {/* The club's own enquiry site */}
-      {landing.data ? (
-        <Section icon="click" id="enquiry-page" title={landing.data?.site?.name ? `${landing.data.site.name} (your enquiry page)` : 'Your enquiry page'}
-          intro="Everyone who opened the enquiry page and every button they pressed, counted by the page itself, so nobody is missed.">
-          <LandingPageSection data={landing.data} loading={false} cmp={cmp} />
-        </Section>
-      ) : isAdmin && landing.error && !/not configured|Not found/i.test(landing.error) && (
-        <p className="text-xs text-amber-800 bg-amber-50 rounded-lg px-3 py-2">{landing.error}</p>
       )}
 
       {/* Website */}
