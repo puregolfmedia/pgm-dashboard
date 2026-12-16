@@ -42,15 +42,15 @@ export default function ActivityPage({ clientId, isAdmin }: { clientId: string |
   }
 
   const notSetUp = !loading && !data && !!error && /not configured|Not found/i.test(error)
-  const siteName: string = data?.site?.name ?? 'your enquiry page'
+  const siteName: string = data?.site?.name ?? 'your landing page'
 
   return (
     <div className="px-3 sm:px-8 py-4 sm:py-8 max-w-7xl mx-auto space-y-5 sm:space-y-6">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="font-serif text-[30px] sm:text-[36px] leading-tight font-semibold text-pgm-green">Visits &amp; clicks</h1>
+          <h1 className="font-serif text-[30px] sm:text-[36px] leading-tight font-semibold text-pgm-green">Landing Page</h1>
           <p className="text-[14px] sm:text-[15px] text-gray-600 mt-1 max-w-2xl">
-            Everyone who opened {siteName} and every button they pressed, counted by the page itself, so nobody is missed.
+            Everyone who visited {siteName}, every button they pressed and how well each contact form turns visitors into enquiries. Counted by the page itself, so nobody is missed.
             {data?.site?.url && <> <a href={data.site.url} target="_blank" rel="noopener" className="text-pgm-green underline">Open the page</a></>}
           </p>
         </div>
@@ -58,7 +58,7 @@ export default function ActivityPage({ clientId, isAdmin }: { clientId: string |
 
       {notSetUp ? (
         <div className="bg-white border border-pgm-line rounded-xl p-8 text-center">
-          <p className="text-sm text-gray-500">This club doesn’t have an enquiry page from Pure Golf Media yet, so there’s nothing to show here.</p>
+          <p className="text-sm text-gray-500">This club doesn’t have a landing page from Pure Golf Media yet, so there’s nothing to show here.</p>
         </div>
       ) : (
         <>
