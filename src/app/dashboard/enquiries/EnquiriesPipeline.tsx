@@ -27,7 +27,7 @@ const TYPE_LABELS: Record<Type, string> = {
 }
 // The kinds offered in filters and dropdowns: only those the club has an enquiry form for.
 // (Wedding, driving range and general are hidden until there's a form for them.)
-const TYPES: { value: Type; label: string }[] = (['MEMBERSHIP', 'LESSONS', 'SOCIETY', 'FUNCTION', 'CLUBHOUSE', 'WELLNESS'] as Type[])
+const TYPES: { value: Type; label: string }[] = (['MEMBERSHIP', 'SOCIETY', 'LESSONS', 'FUNCTION', 'CLUBHOUSE', 'WELLNESS'] as Type[])
   .map((value) => ({ value, label: TYPE_LABELS[value] }))
 const SOURCES: Record<string, string> = {
   website_form: 'Website form', facebook_lead: 'Facebook lead form', instagram_lead: 'Instagram lead form',
