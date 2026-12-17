@@ -100,7 +100,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
     // A form that only calls itself "general" says nothing, so the page decides instead.
     type: specificType(query.get('type')) ?? typeFromPage(pageUrl)
       ?? specificType(fields.enquiry_type),
-    source: 'website_form',
+    source: isLandingPage(pageUrl) ? 'landing_page' : 'website_form',
     sourceDetail, utmSource, utmMedium, utmCampaign,
     marketingConsent: ticked(fields.marketing_consent ?? fields.consent),
     consentWording: fields.consent_wording,
@@ -117,6 +117,12 @@ export async function POST(request: Request, { params }: { params: { token: stri
     })])
   }
   return done()
+}
+
+// The club's campaign landing page lives on its own enquiries. subdomain
+// (e.g. enquiries.hennertongolfclub.co.uk), apart from the main website.
+function isLandingPage(url?: string | null) {
+  try { return new URL(url ?? '').hostname.toLowerCase().startsWith('enquiries.') } catch { return false }
 }
 
 function specificType(v?: string | null) {
