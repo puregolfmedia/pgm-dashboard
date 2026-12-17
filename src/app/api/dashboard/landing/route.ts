@@ -58,8 +58,10 @@ export async function GET(request: Request) {
   const ctaClicks = (d: any) => site.ctas
     .map((c) => {
       const b = (d.buttons ?? []).find((x: any) => x.label === c.label)
-      // people: different visitors who clicked it (older figures without it fall back to clicks)
-      return { name: c.name ?? c.label, count: b?.count ?? 0, people: b?.people ?? b?.count ?? 0 }
+      // Each person counts once a day per button, however often they click it
+      // (older figures without a people count fall back to clicks)
+      const people = b?.people ?? b?.count ?? 0
+      return { name: c.name ?? c.label, count: people, people, allClicks: b?.count ?? 0 }
     })
     .sort((a, b) => b.count - a.count)
   const withChanges = (d: any) => ({

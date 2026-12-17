@@ -64,14 +64,14 @@ export default function LandingPageSection({ data, loading, cmp }: { data: any; 
         <MetricCard label="Visitors" value={nf(data.visitors)} change={data.changes.visitors} changePeriod={cmp}
           help="Different people who visited, each counted once a day." />
         <MetricCard label="Button clicks" value={nf(ctaTotal)} change={0}
-          help="Clicks on the page’s main buttons, added together. Each button is listed below." />
+          help="Clicks on the page’s main buttons, added together. Someone clicking the same button again on the same day isn’t counted twice." />
         <MetricCard label="Enquiries sent" value={nf(data.enquiries)} change={data.changes.enquiries} changePeriod={cmp}
           help={formVisitors ? `Contact forms filled in and sent. Overall, ${pc(Math.min(100, (formEnquiries / formVisitors) * 100))} of people who opened a form sent it.` : 'Contact forms filled in and sent.'} />
       </div>
 
       {/* Clicks on each button */}
       <WidgetCard title="Clicks on each button"
-        intro={top ? `“${top.name}” was clicked most: ${nf(top.count)} ${top.count === 1 ? 'time' : 'times'}. Click rate is the share of visitors who clicked it.` : 'How many times each button was clicked. Click rate is the share of visitors who clicked it.'}>
+        intro={top ? `“${top.name}” was clicked most: ${nf(top.count)} ${top.count === 1 ? 'time' : 'times'}. Each person counts once a day per button. Click rate is the share of visitors who clicked it.` : 'How many people clicked each button (once a day each). Click rate is the share of visitors who clicked it.'}>
         <div className="overflow-x-auto -mx-4 sm:mx-0">
           <table className="w-full text-sm">
             <thead>
