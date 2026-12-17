@@ -48,7 +48,7 @@ export default function LandingPageSection({ data, loading, cmp }: { data: any; 
       </div>
     )
   }
-  const ctas: { name: string; count: number }[] = data.ctas ?? []
+  const ctas: { name: string; count: number; people?: number }[] = data.ctas ?? []
   const ctaTotal = ctas.reduce((n, c) => n + c.count, 0)
   const forms: any[] = data.forms ?? []
   const formVisitors = forms.reduce((n, f) => n + f.visitors, 0)
@@ -71,7 +71,7 @@ export default function LandingPageSection({ data, loading, cmp }: { data: any; 
 
       {/* Clicks on each button */}
       <WidgetCard title="Clicks on each button"
-        intro={top ? `“${top.name}” was clicked most: ${nf(top.count)} ${top.count === 1 ? 'time' : 'times'}. Click rate is clicks as a share of visitors.` : 'How many times each button was clicked. Click rate is clicks as a share of visitors.'}>
+        intro={top ? `“${top.name}” was clicked most: ${nf(top.count)} ${top.count === 1 ? 'time' : 'times'}. Click rate is the share of visitors who clicked it.` : 'How many times each button was clicked. Click rate is the share of visitors who clicked it.'}>
         <div className="overflow-x-auto -mx-4 sm:mx-0">
           <table className="w-full text-sm">
             <thead>
@@ -91,7 +91,7 @@ export default function LandingPageSection({ data, loading, cmp }: { data: any; 
                     </div>
                   </td>
                   <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{nf(c.count)}</td>
-                  <td className="px-4 sm:px-0 py-2.5 text-right tabular-nums text-gray-600">{data.visitors ? pc((c.count / data.visitors) * 100) : '—'}</td>
+                  <td className="px-4 sm:px-0 py-2.5 text-right tabular-nums text-gray-600">{data.visitors ? pc(Math.min(100, ((c.people ?? c.count) / data.visitors) * 100)) : '—'}</td>
                 </tr>
               ))}
             </tbody>

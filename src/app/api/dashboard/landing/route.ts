@@ -56,7 +56,11 @@ export async function GET(request: Request) {
   if (!site) return NextResponse.json({ data: null, error: 'Enquiry page not configured' }, { status: 404 })
   // Every main button, including any not clicked yet, most clicked first
   const ctaClicks = (d: any) => site.ctas
-    .map((c) => ({ name: c.name ?? c.label, count: (d.buttons ?? []).find((b: any) => b.label === c.label)?.count ?? 0 }))
+    .map((c) => {
+      const b = (d.buttons ?? []).find((x: any) => x.label === c.label)
+      // people: different visitors who clicked it (older figures without it fall back to clicks)
+      return { name: c.name ?? c.label, count: b?.count ?? 0, people: b?.people ?? b?.count ?? 0 }
+    })
     .sort((a, b) => b.count - a.count)
   const withChanges = (d: any) => ({
     ...d, site: { name: site.name, url: site.url }, ctas: ctaClicks(d),
