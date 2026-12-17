@@ -37,13 +37,13 @@ const PERIODS = [{ days: 30, label: 'Last 30 days' }, { days: 90, label: 'Last 9
 
 const typeLabel = (t: Type) => TYPE_LABELS[t] ?? t
 // Colour by kind, so the board reads at a glance: joining and societies green, functions and
-// the clubhouse purple, tuition and the range blue. Shown on the type tag and as a ribbon down
+// the clubhouse purple, tuition and the range yellow. Shown on the type tag and as a ribbon down
 // the right-hand edge of each enquiry.
 const GREEN = { bg: '#DDF0E2', text: '#1D6634', ribbon: '#3E9E5A' }
 const PURPLE = { bg: '#ECE4FA', text: '#5A3A9C', ribbon: '#8A6AD0' }
-const BLUE = { bg: '#DEEAFA', text: '#1E5CA3', ribbon: '#4A88D5' }
+const YELLOW = { bg: '#FBF0C9', text: '#7A5A00', ribbon: '#E3B21C' }
 const TYPE_COLOUR: Partial<Record<Type, { bg: string; text: string; ribbon: string }>> = {
-  MEMBERSHIP: GREEN, SOCIETY: GREEN, FUNCTION: PURPLE, CLUBHOUSE: PURPLE, LESSONS: BLUE, DRIVING_RANGE: BLUE,
+  MEMBERSHIP: GREEN, SOCIETY: GREEN, FUNCTION: PURPLE, CLUBHOUSE: PURPLE, LESSONS: YELLOW, DRIVING_RANGE: YELLOW,
 }
 const ribbon = (t: Type) => (TYPE_COLOUR[t] ? { borderRight: `4px solid ${TYPE_COLOUR[t]!.ribbon}` } : undefined)
 const stageLabel = (s: Status, t: Type) =>
