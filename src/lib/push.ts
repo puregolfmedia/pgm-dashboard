@@ -20,7 +20,7 @@ function configure() {
 
 const LABEL: Record<EnquiryType, string> = {
   MEMBERSHIP: 'Membership', GOLF: 'Golf', WEDDING: 'Wedding', SOCIETY: 'Society', DRIVING_RANGE: 'Driving range',
-  FUNCTION: 'Function / party', LESSONS: 'Golf lessons', WELLNESS: 'Health & wellness', CLUBHOUSE: 'Clubhouse', GENERAL: 'General',
+  FUNCTION: 'Function / party', LESSONS: 'Tuition & driving range', WELLNESS: 'Health & wellness', CLUBHOUSE: 'Clubhouse', GENERAL: 'General',
 }
 
 export interface PushMessage { title: string; body: string; url: string; tag?: string }

@@ -29,7 +29,7 @@ const firstName = (name?: string | null) => {
 const ABOUT: Partial<Record<EnquiryType, [string, string]>> = {
   MEMBERSHIP: ['membership', 'When would suit you to come and have a look around?'],
   GOLF: ['golf', 'When would suit you to come and have a look around?'],
-  LESSONS: ['golf lessons', 'When would suit you for your first lesson?'],
+  LESSONS: ['golf tuition and driving range', 'When would suit you to come down?'],
   SOCIETY: ['society', 'What dates are you thinking of for your society day?'],
   DRIVING_RANGE: ['driving range', 'When are you thinking of coming down?'],
   FUNCTION: ['event', 'When would be a good time to chat through what you have in mind?'],
