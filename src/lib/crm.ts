@@ -24,7 +24,7 @@ export function statusLabel(status: EnquiryStatus, type: EnquiryType): string {
   return { NEW: 'New', CONTACTED: 'Contacted', TOUR_BOOKED: type === 'MEMBERSHIP' ? 'Tour booked' : 'Viewing booked', LOST: 'Lost' }[status]
 }
 
-export const SOURCES = ['website_form', 'facebook_lead', 'instagram_lead', 'phone', 'walk_in', 'email', 'manual'] as const
+export const SOURCES = ['website_form', 'landing_page', 'facebook_lead', 'instagram_lead', 'phone', 'walk_in', 'email', 'manual'] as const
 export type Source = (typeof SOURCES)[number]
 
 /** Best guess at the enquiry type from whatever the form or person said. */

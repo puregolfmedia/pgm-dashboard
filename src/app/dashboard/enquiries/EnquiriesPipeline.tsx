@@ -30,7 +30,7 @@ const TYPE_LABELS: Record<Type, string> = {
 const TYPES: { value: Type; label: string }[] = (['MEMBERSHIP', 'SOCIETY', 'LESSONS', 'FUNCTION', 'CLUBHOUSE', 'WELLNESS'] as Type[])
   .map((value) => ({ value, label: TYPE_LABELS[value] }))
 const SOURCES: Record<string, string> = {
-  website_form: 'Website form', facebook_lead: 'Facebook lead form', instagram_lead: 'Instagram lead form',
+  website_form: 'Website form', landing_page: 'Landing page form', facebook_lead: 'Facebook lead form', instagram_lead: 'Instagram lead form',
   phone: 'Phone', walk_in: 'Walk-in', email: 'Email', manual: 'Added by hand',
 }
 const PERIODS = [{ days: 30, label: 'Last 30 days' }, { days: 90, label: 'Last 90 days' }, { days: 365, label: 'Last 12 months' }, { days: 3650, label: 'All time' }]
