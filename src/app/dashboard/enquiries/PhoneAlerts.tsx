@@ -9,7 +9,7 @@ import Button from '@/components/ui/Button'
 const KINDS: { value: string; label: string }[] = [
   { value: 'MEMBERSHIP', label: 'Membership' },
   { value: 'SOCIETY', label: 'Society' },
-  { value: 'LESSONS', label: 'Golf lessons' },
+  { value: 'LESSONS', label: 'Tuition & driving range' },
   { value: 'FUNCTION', label: 'Function / party' },
   { value: 'CLUBHOUSE', label: 'Clubhouse' },
   { value: 'WELLNESS', label: 'Health & wellness' },

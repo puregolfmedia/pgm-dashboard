@@ -10,7 +10,7 @@ export const ENQUIRY_TYPES: { value: EnquiryType; label: string }[] = [
   { value: 'SOCIETY', label: 'Society' },
   { value: 'DRIVING_RANGE', label: 'Driving range' },
   { value: 'FUNCTION', label: 'Function / party' },
-  { value: 'LESSONS', label: 'Golf lessons' },
+  { value: 'LESSONS', label: 'Tuition & driving range' },
   { value: 'WELLNESS', label: 'Health & wellness' },
   { value: 'CLUBHOUSE', label: 'Clubhouse' },
   { value: 'GENERAL', label: 'General' },
@@ -36,7 +36,7 @@ export function inferType(...texts: (string | null | undefined)[]): EnquiryType 
   if (/societ/.test(t)) return 'SOCIETY'
   if (/\blessons?\b|coaching|tuition|golf pro|\bpga\b|swing|performance studio|junior academy/.test(t)) return 'LESSONS'
   if (/wellness|\bgym\b|\bspa\b|massage|fitness|pilates|yoga|treatment/.test(t)) return 'WELLNESS'
-  if (/driving range|\brange\b|range balls|toptracer/.test(t)) return 'DRIVING_RANGE'
+  if (/driving range|\brange\b|range balls|toptracer/.test(t)) return 'LESSONS'
   if (/afternoon tea|\bmenu\b|book a table|table for|breakfast|sunday roast|\bcarvery\b|\brestaurant\b/.test(t)) return 'CLUBHOUSE'
   if (/christmas|festive|party|parties|function|private hire|celebration|birthday|wake|lunch|dinner|afternoon tea|event|venue|meeting/.test(t)) return 'FUNCTION'
   return 'GENERAL'

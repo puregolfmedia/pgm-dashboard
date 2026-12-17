@@ -23,7 +23,7 @@ const STAGES: { value: Status; label: string; dot: string }[] = [
 // Every kind of enquiry the dashboard knows, for showing labels
 const TYPE_LABELS: Record<Type, string> = {
   MEMBERSHIP: 'Membership', GOLF: 'Golf', WEDDING: 'Wedding', SOCIETY: 'Society', DRIVING_RANGE: 'Driving range',
-  FUNCTION: 'Function / party', LESSONS: 'Golf lessons', WELLNESS: 'Health & wellness', CLUBHOUSE: 'Clubhouse', GENERAL: 'General',
+  FUNCTION: 'Function / party', LESSONS: 'Tuition & driving range', WELLNESS: 'Health & wellness', CLUBHOUSE: 'Clubhouse', GENERAL: 'General',
 }
 // The kinds offered in filters and dropdowns: only those the club has an enquiry form for.
 // (Wedding, driving range and general are hidden until there's a form for them.)
