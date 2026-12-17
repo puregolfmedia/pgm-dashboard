@@ -53,7 +53,7 @@ export function typeFromPage(url?: string | null): EnquiryType | null {
   if (/join-club|membership|golf-course-range/.test(path)) return 'MEMBERSHIP'
   if (/wedding/.test(path)) return 'WEDDING'
   if (/societ/.test(path)) return 'SOCIETY'
-  if (/golf-tuition|lesson|coaching|performance-studio|academy/.test(path)) return 'LESSONS'
+  if (/tuition|driving-range|lesson|coaching|performance-studio|academy/.test(path)) return 'LESSONS'
   if (/health-wellness|wellness|\bgym\b|\bspa\b/.test(path)) return 'WELLNESS'
   if (/club-events|christmas|festive|function|part(y|ies)|private-hire|private-events|venue-hire/.test(path)) return 'FUNCTION'
   // The clubhouse's own pages (afternoon tea, the menu…): food, drink and tables
