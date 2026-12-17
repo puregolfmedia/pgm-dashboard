@@ -36,13 +36,16 @@ const SOURCES: Record<string, string> = {
 const PERIODS = [{ days: 30, label: 'Last 30 days' }, { days: 90, label: 'Last 90 days' }, { days: 365, label: 'Last 12 months' }, { days: 3650, label: 'All time' }]
 
 const typeLabel = (t: Type) => TYPE_LABELS[t] ?? t
-// Background tint by kind, so the board reads at a glance: golf side green, clubhouse side purple
-const TYPE_TINT: Partial<Record<Type, string>> = {
-  MEMBERSHIP: 'bg-[#EAF5EC]', SOCIETY: 'bg-[#EAF5EC]',
-  FUNCTION: 'bg-[#F1ECFA]', CLUBHOUSE: 'bg-[#F1ECFA]',
-  LESSONS: 'bg-[#E8F1FB]', DRIVING_RANGE: 'bg-[#E8F1FB]',
+// Colour by kind, so the board reads at a glance: joining and societies green, functions and
+// the clubhouse purple, tuition and the range blue. Shown on the type tag and as a ribbon down
+// the right-hand edge of each enquiry.
+const GREEN = { bg: '#DDF0E2', text: '#1D6634', ribbon: '#3E9E5A' }
+const PURPLE = { bg: '#ECE4FA', text: '#5A3A9C', ribbon: '#8A6AD0' }
+const BLUE = { bg: '#DEEAFA', text: '#1E5CA3', ribbon: '#4A88D5' }
+const TYPE_COLOUR: Partial<Record<Type, { bg: string; text: string; ribbon: string }>> = {
+  MEMBERSHIP: GREEN, SOCIETY: GREEN, FUNCTION: PURPLE, CLUBHOUSE: PURPLE, LESSONS: BLUE, DRIVING_RANGE: BLUE,
 }
-const tint = (t: Type) => TYPE_TINT[t] ?? 'bg-white'
+const ribbon = (t: Type) => (TYPE_COLOUR[t] ? { borderRight: `4px solid ${TYPE_COLOUR[t]!.ribbon}` } : undefined)
 const stageLabel = (s: Status, t: Type) =>
   s === 'BOOKED' ? (t === 'MEMBERSHIP' ? 'Joined' : 'Booked') : s === 'TOUR_BOOKED' ? (t === 'MEMBERSHIP' ? 'Tour booked' : 'Viewing booked') : STAGES.find((x) => x.value === s)!.label
 const gbp = (n: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(n)
@@ -247,7 +250,9 @@ function Select({ label, value, onChange, options }: { label: string; value: str
 }
 
 function TypeChip({ type }: { type: Type }) {
-  return <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full ${TYPE_TINT[type] ? 'bg-white/80' : 'bg-pgm-cream'} text-pgm-green whitespace-nowrap`}>{typeLabel(type)}</span>
+  const c = TYPE_COLOUR[type]
+  return <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${c ? '' : 'bg-pgm-cream text-pgm-green'}`}
+    style={c ? { background: c.bg, color: c.text } : undefined}>{typeLabel(type)}</span>
 }
 
 /** Kanban: one column per stage. Drag a card to move it, or open it and use the stage buttons. */
@@ -271,7 +276,8 @@ function Board({ rows, onOpen, onMove }: { rows: any[]; onOpen: (id: string) => 
               {cards.map((e) => (
                 <li key={e.id}>
                   <button type="button" draggable onDragStart={(ev) => ev.dataTransfer.setData('text/plain', e.id)} onClick={() => onOpen(e.id)}
-                    className={`w-full text-left ${tint(e.type)} border rounded-lg px-3 py-2.5 hover:shadow-sm transition cursor-grab active:cursor-grabbing ${waiting(e)?.overdue ? 'border-[#F4C7C1] border-l-[3px] border-l-[#D92D20]' : 'border-pgm-line hover:border-pgm-green/50'}`}>
+                    style={ribbon(e.type)}
+                    className={`w-full text-left bg-white border rounded-lg px-3 py-2.5 hover:shadow-sm transition cursor-grab active:cursor-grabbing ${waiting(e)?.overdue ? 'border-[#F4C7C1] border-l-[3px] border-l-[#D92D20]' : 'border-pgm-line hover:border-pgm-green/50'}`}>
                     <span className="block text-sm font-medium text-pgm-ink truncate">{e.name || e.email || e.phone || (e.anonymised ? 'Details removed' : 'No name given')}</span>
                     <span className="flex items-center gap-2 mt-1.5 flex-wrap">
                       <TypeChip type={e.type} />
@@ -311,7 +317,7 @@ function List({ rows, onOpen }: { rows: any[]; onOpen: (id: string) => void }) {
           <tbody>
             {rows.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">No enquiries match these filters</td></tr>}
             {rows.map((e) => (
-              <tr key={e.id} onClick={() => onOpen(e.id)} className={`border-t border-pgm-line/60 hover:brightness-[0.97] cursor-pointer ${TYPE_TINT[e.type as Type] ?? 'hover:bg-pgm-page'}`}>
+              <tr key={e.id} onClick={() => onOpen(e.id)} className="border-t border-pgm-line/60 hover:bg-pgm-page cursor-pointer">
                 <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
                   <span className="block">{day(e.receivedAt)}</span>
                   {waiting(e) && <span className="block mt-1"><WaitBadge e={e} /></span>}
@@ -330,7 +336,7 @@ function List({ rows, onOpen }: { rows: any[]; onOpen: (id: string) => void }) {
                     {stageLabel(e.status, e.type)}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-right tabular-nums text-pgm-ink">{e.status === 'BOOKED' && e.bookedValue ? gbp(e.bookedValue) : ''}</td>
+                <td className="px-4 py-3 text-right tabular-nums text-pgm-ink" style={ribbon(e.type as Type)}>{e.status === 'BOOKED' && e.bookedValue ? gbp(e.bookedValue) : ''}</td>
               </tr>
             ))}
           </tbody>
