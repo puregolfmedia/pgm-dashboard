@@ -80,11 +80,13 @@ export async function POST(request: Request, { params }: { params: { token: stri
   }
 
   const query = new URL(request.url).searchParams
+  // The page the form sits on; the browser's referrer stands in if the form doesn't send it
+  const pageUrl = fields.page_url || request.headers.get('referer') || undefined
   // A bare type code from our own form tag (e.g. "GENERAL") isn't a category worth showing
   const rawCategory = query.get('category')?.slice(0, 100) || parsed.category
   const category = rawCategory && parseType(rawCategory.toUpperCase()) ? null : rawCategory
   const ticked = (v?: string) => !!v && /^(1|true|yes|on|y)$/i.test(v.trim())
-  const sourceDetail = fields.form_name || query.get('form') || category || pagePath(fields.page_url)
+  const sourceDetail = fields.form_name || query.get('form') || category || pagePath(pageUrl)
   const utmSource = fields.utm_source || query.get('utm_source')
   const utmMedium = fields.utm_medium || query.get('utm_medium')
   const utmCampaign = fields.utm_campaign || query.get('utm_campaign')
@@ -95,8 +97,9 @@ export async function POST(request: Request, { params }: { params: { token: stri
     // The page the form is on says most about what it's for (the golf tuition page is always
     // golf lessons); otherwise the form's own label, unless that's just "general"; otherwise
     // it's worked out from what the person wrote.
-    type: parseType(query.get('type')?.toUpperCase()) ?? typeFromPage(fields.page_url)
-      ?? (fields.enquiry_type?.toUpperCase() === 'GENERAL' ? null : parseType(fields.enquiry_type?.toUpperCase())),
+    // A form that only calls itself "general" says nothing, so the page decides instead.
+    type: specificType(query.get('type')) ?? typeFromPage(pageUrl)
+      ?? specificType(fields.enquiry_type),
     source: 'website_form',
     sourceDetail, utmSource, utmMedium, utmCampaign,
     marketingConsent: ticked(fields.marketing_consent ?? fields.consent),
@@ -110,10 +113,15 @@ export async function POST(request: Request, { params }: { params: { token: stri
     await Promise.all([sendEnquiryPush({ id: enquiry.id, clientId: client.id, type: enquiry.type, name: parsed.name, message: parsed.message }), sendEnquiryEmails({
       id: enquiry.id, clientId: client.id, type: enquiry.type, receivedAt: enquiry.receivedAt,
       name: parsed.name, email: parsed.email, phone: parsed.phone, message: parsed.message, eventDate: parsed.eventDate,
-      sourceDetail: enquiry.sourceDetail, page: pagePath(fields.page_url), utmSource, utmMedium, utmCampaign,
+      sourceDetail: enquiry.sourceDetail, page: pagePath(pageUrl), utmSource, utmMedium, utmCampaign,
     })])
   }
   return done()
+}
+
+function specificType(v?: string | null) {
+  const t = parseType(v?.trim().toUpperCase())
+  return t === 'GENERAL' ? null : t
 }
 
 function isRelay(request: Request) {
