@@ -39,6 +39,27 @@ const DEMO_CTAS = [
   { label: 'Hennerton main website (Home)', name: 'Home (main website)' },
 ]
 
+// Every day in the range, with nothing recorded counted as zero, so the chart shows quiet days
+function fillDays(daily: any[] | undefined, start: string, end: string) {
+  const byDay = new Map((daily ?? []).map((d: any) => [String(d.date).slice(0, 10), d]))
+  const out: { date: string; views: number; visitors: number; clicks: number }[] = []
+  for (let d = new Date(`${start}T12:00:00Z`); d <= new Date(`${end}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) {
+    const key = d.toISOString().slice(0, 10)
+    const r: any = byDay.get(key)
+    out.push({ date: key, views: r?.views ?? 0, visitors: r?.visitors ?? 0, clicks: r?.clicks ?? 0 })
+  }
+  return out
+}
+
+// A believable shape for the demo club: busier at weekends
+function demoDaily(start: string, end: string) {
+  return fillDays([], start, end).map((d, i) => {
+    const wd = new Date(`${d.date}T12:00:00Z`).getUTCDay()
+    const views = Math.round(48 + (wd === 0 || wd === 6 ? 22 : 0) + 9 * Math.sin(i / 2.3))
+    return { ...d, views, visitors: Math.round(views * 0.72), clicks: Math.round(views * 0.35) }
+  })
+}
+
 const pct = (now: number, before?: number | null) => (before ? Math.round(((now - before) / before) * 100) : 0)
 
 export async function GET(request: Request) {
@@ -65,7 +86,7 @@ export async function GET(request: Request) {
     })
     .sort((a, b) => b.count - a.count)
   const withChanges = (d: any) => ({
-    ...d, site: { name: site.name, url: site.url }, ctas: ctaClicks(d),
+    ...d, daily: client.isDemo ? demoDaily(range.start, range.end) : fillDays(d.daily, range.start, range.end), site: { name: site.name, url: site.url }, ctas: ctaClicks(d),
     changes: {
       views: pct(d.views, d.previous?.views), visitors: pct(d.visitors, d.previous?.visitors),
       teeTimeClicks: pct(d.teeTimeClicks, d.previous?.teeTimeClicks), enquiries: pct(d.enquiries, d.previous?.enquiries),
