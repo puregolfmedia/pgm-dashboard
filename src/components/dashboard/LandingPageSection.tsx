@@ -2,6 +2,7 @@
 
 import MetricCard from './MetricCard'
 import WidgetCard from './website/WidgetCard'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 
 // The club's own landing page (e.g. The Fairway): visits, clicks on each
 // button and how well each contact form converts. Counted by the page itself,
@@ -19,6 +20,42 @@ const PAGE_NAMES: Record<string, string> = {
   '/enquire/events': 'Event hire form',
 }
 const pageName = (p: string) => PAGE_NAMES[p] ?? p
+
+const dayLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const longDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+/** Visits to the landing page each day across the chosen dates */
+function VisitsByDay({ daily }: { daily: { date: string; views: number; visitors: number }[] }) {
+  const busiest = daily.reduce<typeof daily[number] | null>((b, d) => (!b || d.views > b.views ? d : b), null)
+  const avg = daily.length ? daily.reduce((n, d) => n + d.views, 0) / daily.length : 0
+  const data = daily.map((d) => ({ ...d, label: dayLabel(d.date) }))
+  return (
+    <WidgetCard title="Visits by day"
+      intro={busiest?.views
+        ? `Every page opened on the landing page, day by day. Busiest day: ${longDay(busiest.date)}, with ${nf(busiest.views)} ${busiest.views === 1 ? 'visit' : 'visits'}. Average ${nf(avg)} a day.`
+        : 'Every page opened on the landing page, day by day.'}>
+      {!busiest?.views ? (
+        <div className="h-[220px] flex items-center justify-center text-sm text-gray-400">No visits recorded for these dates yet</div>
+      ) : (
+        <ResponsiveContainer width="100%" height={220}>
+          <LineChart data={data} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
+            <CartesianGrid stroke="#E3E8E4" vertical={false} />
+            <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#8A948D' }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24} />
+            <YAxis tick={{ fontSize: 11, fill: '#8A948D' }} tickLine={false} axisLine={false} allowDecimals={false} />
+            <Tooltip
+              contentStyle={{ borderRadius: 8, border: '1px solid #D9DFDA', fontSize: 12 }}
+              labelStyle={{ color: '#142019', fontWeight: 600 }}
+              labelFormatter={(_: any, p: any) => (p?.[0]?.payload?.date ? longDay(p[0].payload.date) : '')}
+              formatter={(v: any, name: any) => [nf(Number(v)), String(name)]}
+            />
+            <Line type="monotone" dataKey="views" name="Visits" stroke="#084724" strokeWidth={2.25} dot={false}
+              activeDot={{ r: 4, fill: '#084724', stroke: '#fff', strokeWidth: 2 }} />
+          </LineChart>
+        </ResponsiveContainer>
+      )}
+    </WidgetCard>
+  )
+}
 
 function BarList({ rows, empty }: { rows: { label: string; count: number }[]; empty: string }) {
   const max = Math.max(1, ...rows.map((r) => r.count))
@@ -68,6 +105,8 @@ export default function LandingPageSection({ data, loading, cmp }: { data: any; 
         <MetricCard label="Enquiries sent" value={nf(data.enquiries)} change={data.changes.enquiries} changePeriod={cmp}
           help={formVisitors ? `Contact forms filled in and sent. Overall, ${pc(Math.min(100, (formEnquiries / formVisitors) * 100))} of people who opened a form sent it.` : 'Contact forms filled in and sent.'} />
       </div>
+
+      <VisitsByDay daily={data.daily ?? []} />
 
       {/* Clicks on each button */}
       <WidgetCard title="Clicks on each button"
