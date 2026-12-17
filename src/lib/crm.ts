@@ -86,7 +86,7 @@ export interface NewEnquiry {
   /** Opt-in to marketing emails, with the wording they agreed to */
   marketingConsent?: boolean
   consentWording?: string | null
-  /** Ignore a repeat from the same person, of the same type, within this many minutes (e.g. a form sent twice) */
+  /** Ignore a repeat from the same person, of the same type, on the same form, within this many minutes (e.g. a form sent twice) */
   dedupeMinutes?: number
   /** Ignore a repeat of an enquiry from the same person, of the same type, received at exactly this time (a relayed enquiry sent again) */
   dedupeExact?: boolean
@@ -142,7 +142,12 @@ export async function createEnquiry(input: NewEnquiry, actor: Actor = SYSTEM) {
     const contact = await upsertContact(tx, input)
     if (contact && input.dedupeMinutes) {
       const recent = await tx.enquiry.findFirst({
-        where: { contactId: contact.id, type, receivedAt: { gte: new Date(Date.now() - input.dedupeMinutes * 60_000) } },
+        // only the same form counts: the same person using two different forms is two enquiries
+        where: {
+          contactId: contact.id, type, source: input.source,
+          sourceDetail: clip(input.sourceDetail, 200),
+          receivedAt: { gte: new Date(Date.now() - input.dedupeMinutes * 60_000) },
+        },
       })
       if (recent) return Object.assign(recent, { isNew: false })
     }
