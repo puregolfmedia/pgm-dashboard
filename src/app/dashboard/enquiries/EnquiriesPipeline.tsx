@@ -40,6 +40,7 @@ const typeLabel = (t: Type) => TYPE_LABELS[t] ?? t
 const TYPE_TINT: Partial<Record<Type, string>> = {
   MEMBERSHIP: 'bg-[#EAF5EC]', SOCIETY: 'bg-[#EAF5EC]',
   FUNCTION: 'bg-[#F1ECFA]', CLUBHOUSE: 'bg-[#F1ECFA]',
+  LESSONS: 'bg-[#E8F1FB]', DRIVING_RANGE: 'bg-[#E8F1FB]',
 }
 const tint = (t: Type) => TYPE_TINT[t] ?? 'bg-white'
 const stageLabel = (s: Status, t: Type) =>
