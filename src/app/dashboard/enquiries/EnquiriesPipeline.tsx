@@ -347,6 +347,49 @@ function List({ rows, onOpen }: { rows: any[]; onOpen: (id: string) => void }) {
 }
 
 /** One enquiry: contact details, what they asked, stage, value, notes and history. */
+/**
+ * Ways to email an enquirer. A plain mailto: link only works when the computer has an email
+ * app set as its default, so it does nothing for staff who use Outlook in a web browser. The
+ * main button opens a ready-addressed draft in Outlook on the web (Microsoft 365) instead; the
+ * email app link and copying the address cover everyone else.
+ */
+function EmailActions({ email, name, type }: { email: string; name?: string | null; type: string }) {
+  const [copied, setCopied] = useState(false)
+  const first = (name ?? '').trim().split(/\s+/)[0]
+  const what = type === 'GENERAL' ? 'enquiry' : `${typeLabel(type as Type).toLowerCase()} enquiry`
+  const subject = `Your ${what}`
+  const body = `Hi${first ? ` ${first}` : ''},\n\nThanks for your ${what}.\n\n`
+  const q = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')
+  const outlook = `https://outlook.office.com/mail/deeplink/compose?${q({ to: email, subject, body })}`
+  const mailto = `mailto:${email}?${q({ subject, body })}`
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(email) } catch {
+      const t = document.createElement('textarea'); t.value = email; document.body.appendChild(t); t.select()
+      try { document.execCommand('copy') } catch {} t.remove()
+    }
+    setCopied(true); setTimeout(() => setCopied(false), 2000)
+  }
+  return (
+    <div className="rounded-lg border border-pgm-line px-3 py-2.5">
+      <p className="text-sm text-pgm-ink break-all mb-2">{email}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <a href={outlook} target="_blank" rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#0F6CBD] hover:bg-[#0C5AA0] text-white text-sm font-semibold">
+          Email in Outlook
+        </a>
+        <a href={mailto} className="inline-flex items-center px-3 py-2 rounded-lg border border-pgm-line text-pgm-green text-sm font-medium hover:border-pgm-green">
+          Email app
+        </a>
+        <button type="button" onClick={copy}
+          className="inline-flex items-center px-3 py-2 rounded-lg border border-pgm-line text-pgm-green text-sm font-medium hover:border-pgm-green">
+          {copied ? '✓ Copied' : 'Copy address'}
+        </button>
+      </div>
+      <p className="text-[11px] text-gray-400 mt-2">“Email in Outlook” opens a draft in Outlook on the web. Sign in with your club email the first time.</p>
+    </div>
+  )
+}
+
 function Detail({ id, isAdmin, onClose, onChanged }: { id: string; isAdmin: boolean; onClose: () => void; onChanged: () => void }) {
   const [e, setE] = useState<any>(null)
   const [notes, setNotes] = useState('')
@@ -425,7 +468,7 @@ function Detail({ id, isAdmin, onClose, onChanged }: { id: string; isAdmin: bool
             )}
 
             {/* Contact */}
-            <div className="flex flex-wrap gap-2">
+            {(e.whatsapp || e.phone) && <div className="flex flex-wrap gap-2">
               {e.whatsapp && (
                 <a href={e.whatsapp} target="_blank" rel="noopener noreferrer" onClick={openedWhatsApp}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#25D366] hover:bg-[#1FB955] text-white text-sm font-semibold">
@@ -434,8 +477,8 @@ function Detail({ id, isAdmin, onClose, onChanged }: { id: string; isAdmin: bool
                 </a>
               )}
               {e.phone && <a href={`tel:${e.phone.replace(/\s/g, '')}`} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-pgm-green text-white text-sm font-medium">Call {e.phone}</a>}
-              {e.email && <a href={`mailto:${e.email}`} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-pgm-line text-pgm-green text-sm font-medium break-all">Email {e.email}</a>}
-            </div>
+            </div>}
+            {e.email && <EmailActions email={e.email} name={e.name} type={e.type} />}
             {movedByWhatsApp && (
               <div className="flex flex-wrap items-center gap-2 bg-[#E6F2EA] rounded-lg px-3 py-2.5 -mt-1">
                 <span className="text-sm text-pgm-ink">✓ Moved to Contacted.</span>
